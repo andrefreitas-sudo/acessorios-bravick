@@ -1,0 +1,91 @@
+// Painel com tudo sobre uma peça: aplicação, observações, valor (ADM edita) e reposição (ADM).
+import { E, avisar, ao, precoDe } from './estado.js';
+import { esc, reais, copiar, lerValor, pintarEm } from './util.js';
+import { icone } from './icones.js';
+import { nomeBonito } from './nomes.js';
+import { MOTOS, LOJAS, TIPOS, foto, eAlerta } from './dados.js';
+import { janela, aviso, nota, quantidade, ocupar, confirmar } from './ui.js';
+import { db } from './banco.js';
+import * as orc from './orcamento.js';
+import * as proj from './projecao.js';
+import { estoqueHtml, precoHtml, jaPedi, rotuloPedir } from './catalogo.js';
+import { pedirPeca } from './solicitacoes.js';
+import { emAberto } from './pedidos.js';
+
+let aberta = null;
+const ROT = { c0: 'Comprar para Rio Preto', c1: 'Comprar para Prudente', t01: 'Enviar de Rio Preto para Prudente', t10: 'Enviar de Prudente para Rio Preto' };
+
+const pe = d => {
+  const q = orc.quantas(d.c), n = nomeBonito(d.n), zerada = !d.s[E.minha];
+  const pedir = !E.adm && zerada ? (cls => `<button type="button" class="rb-bt ${cls} cheio" data-pedir>${icone('solicitar')}${rotuloPedir(d)}</button>`) : null;
+  const orcar = q ? `<div class="no-orc">${quantidade(q, n, `data-orc="${d.c}"`)}<a class="rb-bt pri" href="#orcamento" data-fechar>Ver orçamento</a></div>`
+    : `<button type="button" class="rb-bt cheio ${pedir ? '' : 'pri'}" data-por data-f="por">${icone('soma')}Adicionar ao orçamento</button>`;
+  return q ? orcar + (pedir?.('') || '') : (pedir?.('pri') || '') + orcar;   // um só botão vermelho
+};
+
+export const abrirPeca = c => {
+  const d = E.por[c]; if (!d) return;
+  const todos = d.m.length == MOTOS.length, ajustado = d.pv != null;
+  const j = janela({
+    titulo: nomeBonito(d.n), tipo: 'painel', aoFechar: () => aberta = null, pe: pe(d),
+    corpo: `${foto(d, 'grande')}
+<div class="det-linha"><p class="rb-cod">Código <b>${esc(d.c)}</b></p><button type="button" class="rb-bt leve peq" data-copiar>${icone('copiar')}Copiar código</button></div>
+<div class="det-preco" data-preco></div><div class="det-est">${estoqueHtml(d)}</div>
+${d.o ? nota(eAlerta(d.o) ? 'alerta' : 'info', esc(d.o)) : ''}<div data-ja></div>
+${E.adm ? `<section class="det-rep"><h3 class="rb-t-secao">Reposição</h3><div class="rep-campos">${TIPOS.map(k => `<label class="rb-campo">${ROT[k]}<input class="rb-entrada" type="number" inputmode="numeric" min="0" max="9999" placeholder="0" data-k="${k}" ${E.planoOk ? '' : 'disabled'}></label>`).join('')}</div><p class="rb-apoio" data-fica></p><div data-prob></div></section>` : ''}
+<section><h3 class="rb-t-secao">Serve em</h3>${todos ? '<p>Todas as motos Royal Enfield do catálogo.</p>' : `<ul class="serve">${d.m.map(i => `<li>${esc(MOTOS[i])}</li>`).join('')}</ul>`}</section>
+${d.g ? `<section><h3 class="rb-t-secao">Nome na tabela da fábrica</h3><p>${esc(nomeBonito(d.g))}</p></section>` : ''}` });
+  aberta = { c, j };
+
+  const pintarPreco = editar => {
+    const e = j.q('[data-preco]');
+    if (editar) {
+      const v = precoDe(c);
+      e.innerHTML = `<form class="preco-ed"><label class="rb-campo">Valor de venda<input class="rb-entrada" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}"><small>${d.v ? `Tabela: ${reais(d.v)}. Deixe vazio para voltar a ela.` : 'Deixe vazio para mostrar “Valor a consultar”.'}</small></label><div class="rb-acoes"><button class="rb-bt pri">Salvar valor</button><button type="button" class="rb-bt" data-desiste>Cancelar</button></div><p class="rb-erro-campo" role="alert" hidden></p></form>`;
+      const f = e.querySelector('form'), i = f.querySelector('input'), erro = f.querySelector('[role=alert]');
+      i.focus(); i.select();
+      f.querySelector('[data-desiste]').onclick = () => { pintarPreco(); j.q('[data-editar]')?.focus() };
+      f.onsubmit = ev => {
+        ev.preventDefault();
+        const v = lerValor(i.value);
+        if (Number.isNaN(v)) { erro.hidden = false; erro.textContent = 'Digite um valor como 1.250,00.'; return i.focus() }
+        ocupar(f.querySelector('.pri'), async () => {
+          const dif = v && d.v ? (v - d.v) / d.v : 0;
+          if (Math.abs(dif) > .3 && !await confirmar({ titulo: 'Confira o valor', texto: `${reais(v)} está ${Math.round(Math.abs(dif) * 100)}% ${dif > 0 ? 'acima' : 'abaixo'} da tabela, que é ${reais(d.v)}. Os vendedores passam a ver o novo valor na hora.`, acao: 'Usar este valor', perigo: false, voltar: 'Corrigir' })) return i.focus();
+          try { const novo = v == null || v === d.v ? null : v; await db.preco(c, novo); d.pv = novo; pintarPreco(); j.q('[data-editar]')?.focus(); avisar('preco', c); aviso('Valor salvo.') }
+          catch (x) { erro.hidden = false; erro.textContent = x?.message || 'Não foi possível salvar o valor.' }
+        });
+      };
+      return;
+    }
+    e.innerHTML = `${precoHtml(c)}${E.adm ? `<button type="button" class="rb-bt leve peq" data-editar>${icone('editar')}${precoDe(c) ? 'Alterar valor' : 'Informar valor'}</button>${ajustado || d.pv != null ? '<span class="rb-selo">Ajustado pelo ADM</span>' : ''}` : ''}`;
+  };
+  pintarPreco();
+
+  j.el.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if ('por' in b.dataset) orc.por(c, 1);
+    else if ('pedir' in b.dataset) { j.fechar(); pedirPeca(c) }
+    else if ('editar' in b.dataset) pintarPreco(1);
+    else if ('copiar' in b.dataset) aviso(await copiar(d.c) ? 'Código copiado.' : 'O navegador não permitiu copiar.');
+  });
+  j.el.addEventListener('input', e => { const k = e.target.dataset.k; if (k) proj.digitar(c, k, e.target.value) });
+  orc.ligarQuantidade(j.el);
+  atualizar();
+};
+
+const atualizar = () => {
+  if (!aberta) return;
+  const { c, j } = aberta, d = E.por[c], z = j.pe, campo = z.querySelector('[data-orc] input'), q = orc.quantas(c);
+  if (campo && q) { if (document.activeElement != campo) campo.value = q }
+  else { const tinha = z.contains(document.activeElement); z.innerHTML = pe(d); if (tinha) (z.querySelector('.no-orc a') || z.querySelector('button'))?.focus() }
+  const ja = E.adm ? emAberto(c) : jaPedi(c);
+  pintarEm(j.q('[data-ja]'), ja ? nota('info', esc(ja)) : '');
+  if (!E.adm) return;
+  j.el.querySelectorAll('[data-k]').forEach(i => { i.disabled = !E.planoOk; const q = proj.qtd(c, i.dataset.k); if (document.activeElement != i || (+i.value || 0) != q) i.value = q || '' });
+  const [a, b] = proj.fica(d), p = proj.problema(c);
+  j.q('[data-fica]').textContent = `Depois disso: ${a} em ${LOJAS[0]} e ${b} em ${LOJAS[1]}.`;
+  pintarEm(j.q('[data-prob]'), p ? nota('erro', esc(p)) : '');
+};
+ao('conflito', c => { if (aberta?.c == c) aberta.j.el.querySelectorAll('[data-k]').forEach(i => i.value = proj.qtd(c, i.dataset.k) || '') });
+['orc', 'plano', 'plano-pronto', 'sols', 'peds'].forEach(a => ao(a, atualizar));
