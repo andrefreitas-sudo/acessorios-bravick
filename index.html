@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Acessórios Bravick</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#c4161c"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://dreniylkwaaiakjohjjs.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="estilo.css"></head><body>
+<p id="vload" class="w">Carregando…</p>
+<main id="vlogin" hidden><form id="fl"><h1>Acessórios Bravick</h1><p>Entre com o mesmo e-mail e senha do Vendas Royal.</p><label>E-mail<input id="le" type="email" autocomplete="username" required></label><label>Senha<input id="ls" type="password" autocomplete="current-password" required></label><p class="a" id="lm" role="alert"></p><button class="b r" id="lb">Entrar</button><p class="m">Esqueceu a senha? Use “Esqueci minha senha” na tela de entrada do <a href="https://andrefreitas-sudo.github.io/vendas-royal/">Vendas Royal</a>.</p></form></main>
+<div id="app" hidden>
+<header><div class="w"><div class="tp"><h1>Acessórios Royal Enfield</h1><details id="mu"><summary><span id="un"></span><small id="ul"></small></summary><div><button id="bv"></button><button id="bt">Trocar senha</button><button id="bs">Sair</button></div></details></div><p id="ed"></p><p id="ev" class="ev" hidden></p><p id="st" role="status"></p></div></header>
+<nav><div class="w"><a href="#catalogo" id="ncat">Estoque geral</a><a href="#solicitacoes" id="nsol">Solicitações<b hidden></b></a><a href="#resumo" id="nres" class="sa">Resumo</a><a href="#pedidos" id="nped" class="sa">Pedidos emitidos</a><a href="#estoque" id="nest" class="sa">Atualizar estoque</a><a href="#acessos" id="nace" class="sg1">Acessos</a><span id="tot"></span></div></nav>
+<main>
+<section id="vcat" class="w"><div id="mt" role="navigation" aria-label="Motos"></div><p id="mi" hidden></p><div class="fl">
+<label>Buscar por código ou nome<input id="busca" type="search" placeholder="Ex.: KXA00003 ou retrovisor" autocomplete="off"></label>
+<label>Categoria<select id="fcat"><option value="">Todas</option></select></label>
+<label>Situação<select id="fsit"><option value="">Todas</option></select></label>
+</div><p id="n" role="status"></p><div id="cards"></div></section>
+<section id="vsol" class="w" hidden><p id="sh"></p><div class="pf um"><label>Mostrar<select id="sf"></select></label></div><div id="sl"></div></section>
+<section id="vres" class="w" hidden>
+<div class="ac"><button class="b r" id="xls">Baixar em Excel</button><button class="b" id="cpt">Copiar tudo</button><button class="b" id="lim">Limpar projeção</button></div>
+<div id="cf" hidden><p>Apagar todas as quantidades digitadas, de compra e de transferência?</p><button class="b r" id="cfs">Apagar tudo</button> <button class="b" id="cfn">Cancelar</button></div>
+<div class="rg" id="rg"></div></section>
+<section id="vped" class="w" hidden><p>Cada pedido emitido fica guardado aqui com número, data e itens, e o PDF pode ser baixado de novo a qualquer momento.</p>
+<div class="pf"><label>Buscar por número, código ou nome<input id="pb" type="search" autocomplete="off" placeholder="Ex.: 0001 ou KXA00003"></label><label>Tipo<select id="pt"><option value="">Todos</option></select></label><label>Situação<select id="ps"><option value="">Todas</option><option value="aberto">Em aberto</option><option value="recebido">Recebido</option><option value="cancelado">Cancelado</option></select></label></div><div id="pl"></div></section>
+<section id="vest" class="w" hidden><p>Envie a planilha da semana (a mesma do envio semanal, com código, saldo e cidade). Você confere as mudanças antes de gravar, e os vendedores passam a ver o novo estoque na hora.</p><label class="up">Planilha de estoque (.xlsx)<input type="file" id="ea" accept=".xlsx,.xls,.csv"></label><div id="ep"></div></section>
+<section id="vace" class="w" hidden><p>Vendedores e supervisores do Vendas Royal entram aqui com o mesmo login e só consultam e pedem peças. O ADM Estoque também atualiza o estoque, analisa solicitações e emite compras e transferências.</p><div id="al"></div>
+<form id="fa" class="pd" autocomplete="off"><h2>Cadastrar um ADM Estoque novo</h2><p>Para quem ainda não tem login. Este acesso não entra no Vendas Royal.</p><label>Nome<input id="an" maxlength="80" required></label><label>E-mail<input id="am" type="email" autocomplete="off" required></label><label>Senha provisória (8 caracteres ou mais)<input id="as" type="password" minlength="8" autocomplete="new-password" required></label><label>Loja<select id="ao"><option value="RP">São José do Rio Preto</option><option value="PP">Presidente Prudente</option></select></label><button class="b r">Cadastrar</button></form></section>
+<dialog id="dl" aria-labelledby="dt"><h2 id="dt"></h2><p id="di"></p><p class="a" id="dw" hidden></p>
+<label>Responsável (opcional)<input type="text" id="dr" maxlength="80" autocomplete="off"></label><label>Observação (opcional)<textarea id="do" rows="3" maxlength="500"></textarea></label>
+<label class="ck"><input type="checkbox" id="dz" checked><span>Retirar estes itens da projeção depois de emitir, para não pedir duas vezes</span></label>
+<div class="ac"><button class="b r" id="de">Emitir e baixar PDF</button><button class="b" id="dc">Cancelar</button></div></dialog>
+<dialog id="dv" aria-labelledby="vt"><form id="fv"><h2 id="vt">Pedir peça</h2><p id="vi"></p><label>Quantidade<input id="vq" type="number" inputmode="numeric" min="1" max="99" required></label><label>Cliente (opcional)<input id="vc" type="text" maxlength="80" autocomplete="off"></label><label>Observação (opcional)<textarea id="vo" rows="3" maxlength="300" placeholder="Ex.: cliente aguarda para a revisão"></textarea></label><p class="a" id="vw" role="alert" hidden></p><div class="ac"><button class="b r" id="ve">Enviar ao ADM</button><button type="button" class="b" id="vx">Cancelar</button></div></form></dialog>
+</main></div>
+<dialog id="dt2" aria-labelledby="tt"><form id="ft"><h2 id="tt">Trocar senha</h2><label>Nova senha (8 caracteres ou mais)<input id="ts1" type="password" minlength="8" autocomplete="new-password" required></label><p class="m" id="tm" role="status" hidden></p><div class="ac"><button class="b r">Salvar</button><button type="button" class="b" id="tx">Fechar</button></div></form></dialog>
+<div id="ts" role="status" hidden><span></span><button id="und" hidden>Desfazer</button></div>
+<script defer src="vendor/supabase.js"></script><script defer src="config.js"></script><script defer src="vendor/jspdf.js"></script><script defer src="vendor/autotable.js"></script><script defer src="vendor/xlsx.js"></script><script defer src="app.js"></script></body></html>
