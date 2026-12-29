@@ -63,6 +63,54 @@ const pintar = () => {
     : `<div class="rb-cartao">${E.peds.length ? vazio('busca', 'Nenhum pedido encontrado', 'Nenhum pedido passa nesses filtros.') : vazio('pedidos', 'Nenhum pedido emitido', 'Lance as quantidades em Reposição e emita a lista que quiser.', '<a class="rb-bt" href="#reposicao">Ir para Reposição</a>')}</div>`);
 };
 
+// ADM edita um pedido em aberto: quantidades, remover e adicionar peças, responsável e observação.
+const editarPedido = (p, jPai) => {
+  let itens = p.itens.map(i => ({ c: i.c, n: i.n, q: Math.max(1, +i.q || 1) }));
+  const j = janela({
+    titulo: `Editar ${TIPO_NOME[p.tipo]} nº ${p.id}`, tipo: 'painel',
+    corpo: `<p class="rb-apoio">Ajuste as quantidades, remova ou adicione peças. A projeção não muda. Depois de salvar, reenvie o PDF por e-mail se precisar.</p>
+<div id="ed-itens"></div>
+<label class="rb-busca" style="margin-top:14px"><span class="rb-oculto">Adicionar peça</span>${icone('busca')}<input class="rb-entrada" id="ed-busca" type="search" autocomplete="off" placeholder="Adicionar peça: código ou nome"></label>
+<div id="ed-res"></div>
+<label class="rb-campo" style="margin-top:14px">Responsável<input class="rb-entrada" id="ed-resp" maxlength="80" autocomplete="off" value="${esc(p.resp || '')}"></label>
+<label class="rb-campo">Observação<textarea class="rb-entrada" id="ed-obs" rows="2" maxlength="500">${esc(p.obs || '')}</textarea></label>
+<p class="rb-erro-campo" role="alert" hidden></p>`,
+    pe: `<button type="button" class="rb-bt" data-fechar>Cancelar</button><button type="button" class="rb-bt pri" id="ed-salvar">Salvar alterações</button>`
+  });
+  const q = s => j.q(s);
+  const syncQ = () => [...j.el.querySelectorAll('[data-ix]')].forEach(inp => { const d = itens[+inp.dataset.ix]; if (d) d.q = Math.max(1, Math.min(9999, +inp.value || 1)); });
+  const pintarItens = () => {
+    q('#ed-itens').innerHTML = itens.length
+      ? `<ul class="itens">${itens.map((i, ix) => `<li>${foto(E.por[i.c], 'mini')}<div><b>${esc(nomeBonito(i.n))}</b><small class="rb-cod">${esc(i.c)}</small></div><input class="rb-entrada" style="width:84px" type="number" inputmode="numeric" min="1" max="9999" value="${i.q}" data-ix="${ix}" aria-label="Quantidade de ${esc(i.c)}"><button type="button" class="rb-bt leve icone peq" data-rm="${ix}" aria-label="Remover ${esc(i.c)}">${icone('lixo')}</button></li>`).join('')}</ul>`
+      : '<p class="rb-erro-campo">Nenhuma peça. Adicione ao menos uma.</p>';
+  };
+  pintarItens();
+  q('#ed-busca').oninput = e => {
+    const s = semAcento(e.target.value.trim());
+    if (s.length < 2) return q('#ed-res').innerHTML = '';
+    const achados = (E.itens || []).filter(d => !itens.some(x => x.c == d.c) && semAcento(d.c + ' ' + d.n).includes(s)).slice(0, 8);
+    q('#ed-res').innerHTML = achados.length
+      ? `<ul class="rb-cartao rb-lista">${achados.map(d => `<li><button type="button" class="rb-item opcoes" data-add="${esc(d.c)}" style="width:100%;text-align:left;padding:10px 12px;display:block">${esc(nomeBonito(d.n))} <small class="rb-cod">${esc(d.c)}</small></button></li>`).join('')}</ul>`
+      : '<p class="rb-apoio">Nada encontrado.</p>';
+  };
+  j.el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.rm != null) { syncQ(); itens.splice(+b.dataset.rm, 1); pintarItens(); return; }
+    if (b.dataset.add) { syncQ(); const d = E.por[b.dataset.add]; if (d && !itens.some(x => x.c == d.c)) itens.push({ c: d.c, n: d.n, q: 1 }); q('#ed-busca').value = ''; q('#ed-res').innerHTML = ''; pintarItens(); return; }
+    if (b.id === 'ed-salvar') {
+      syncQ();
+      const a = q('[role=alert]');
+      if (!itens.length) { a.hidden = false; a.textContent = 'Inclua ao menos uma peça.'; return; }
+      ocupar(b, async () => {
+        try { await db.editarPedido(p.id, itens.map(i => ({ c: i.c, q: i.q })), q('#ed-resp').value, q('#ed-obs').value) }
+        catch (x) { a.hidden = false; a.textContent = x?.message || 'Não foi possível salvar.'; return }
+        j.fechar(); if (jPai) jPai.fechar();
+        aviso('Pedido atualizado. Reenvie o PDF por e-mail se precisar.'); reler();
+      });
+    }
+  });
+};
+
 export const abrirPedido = id => {
   const p = E.peds.find(x => x.id == id); if (!p) return;
   const j = janela({
@@ -71,7 +119,7 @@ export const abrirPedido = id => {
 <p class="rb-apoio">Emitido em ${dataHora(p.em)}${p.resp ? ` por ${esc(p.resp)}` : ''}. ${plural(p.itens.length, 'código', 'códigos')}, ${unidades(somaItens(p))}.</p>${p.obs ? `<p class="fala">${esc(p.obs)}</p>` : ''}${p.st == 'recebido' ? '<p class="rb-apoio">Para cancelar um pedido recebido, volte antes para em aberto.</p>' : ''}
 <div class="email-l" data-email></div>
 <ul class="itens">${p.itens.map(i => `<li>${foto(E.por[i.c], 'mini')}<div><b>${esc(nomeBonito(i.n))}</b><small class="rb-cod">${esc(i.c)}</small></div><span class="rb-num"><b>${esc(i.q)}</b></span></li>`).join('')}</ul>`,
-    pe: `<button type="button" class="rb-bt" data-a="pdf">${icone('baixar')}Baixar PDF</button>${p.st == 'aberto' ? `<button type="button" class="rb-bt leve perigo" data-a="cancelado">Cancelar pedido</button><button type="button" class="rb-bt pri" data-a="recebido">${icone('certo')}Marcar como recebido</button>` : p.st == 'recebido' ? '<button type="button" class="rb-bt" data-a="aberto">Voltar para em aberto</button>' : ''}`
+    pe: `<button type="button" class="rb-bt" data-a="pdf">${icone('baixar')}Baixar PDF</button>${p.st == 'aberto' ? `<button type="button" class="rb-bt" data-a="editar">${icone('editar')}Editar</button><button type="button" class="rb-bt leve perigo" data-a="cancelado">Cancelar pedido</button><button type="button" class="rb-bt pri" data-a="recebido">${icone('certo')}Marcar como recebido</button>` : p.st == 'recebido' ? '<button type="button" class="rb-bt" data-a="aberto">Voltar para em aberto</button>' : ''}`
   });
   const email = (tipo, texto) => {
     const n = p.email_qtd || 0, e = j.q('[data-email]'); if (!e) return;
@@ -81,6 +129,7 @@ export const abrirPedido = id => {
   email();
   j.el.addEventListener('click', async e => {
     const b = e.target.closest('button[data-a]'), a = b?.dataset.a; if (!b) return;
+    if (a == 'editar') return editarPedido(p, j);
     if (a == 'pdf') return ocupar(b, () => baixarPedido(p).catch(x => aviso(x?.message || 'Não foi possível baixar agora.')));
     if (a == 'email') return ocupar(b, async () => {
       try {

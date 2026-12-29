@@ -114,6 +114,7 @@ export const db = {
   maoDeObra: (c, v) => grava(() => rpc('mao_obra', { p_cod: c, p_valor: v })),
   emitir: p => grava(() => rpc('emitir', { p_tipo: p.tipo, p_itens: p.itens, p_resp: p.resp, p_obs: p.obs, p_limpar: true })),
   situacaoPedido: (n, s) => grava(() => sb.from('ace_pedidos').update({ st: s }).eq('numero', +n).then(ok)),
+  editarPedido: (n, itens, resp, obs) => grava(() => rpc('editar_pedido', { p_numero: +n, p_itens: itens, p_resp: resp || null, p_obs: obs || null })),
   enviarPedido: (n, pdf) => rpc('enviar_pedido', { p_numero: +n, p_pdf: pdf }),
 
   solicitar: (c, q, cli, obs) => grava(() => rpc('solicitar', { p_cod: c, p_qtd: q, p_cliente: cli, p_obs: obs })),
@@ -142,5 +143,9 @@ export const db = {
 
   acessos: () => rpc('acessos'),
   definirAdm: (u, a) => rpc('definir_adm', { p_user: u, p_adm: a }),
-  criarAdm: (n, m, s, l) => rpc('criar_adm', { p_nome: n, p_email: m, p_senha: s, p_loja: l })
+  criarAdm: (n, m, s, l) => rpc('criar_adm', { p_nome: n, p_email: m, p_senha: s, p_loja: l }),
+  criarVendedor: (n, m, s, l) => rpc('criar_vendedor', { p_nome: n, p_email: m, p_senha: s, p_loja: l }),
+
+  modelos: () => rpc('modelos'),
+  fecharVenda: (id, cli, mod, cha, prev) => rpc('fechar_venda', { p_id: id, p_cliente: cli, p_modelo: mod, p_chassi: cha, p_prev: prev })
 };

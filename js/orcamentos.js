@@ -61,6 +61,48 @@ export const telaOrcamentos = {
 const primeiroNome = n => nomePessoa(String(n || '').trim().split(/\s+/)[0]);
 const mensagem = (o, link) => `Olá${o.cliente ? ', ' + primeiroNome(o.cliente) : ''}! Aqui é ${nomePessoa(o.vendedor_nome).split(' ')[0]}, da Royal Enfield Bravick. Segue o seu orçamento nº ${num4(o.id)}${o.total > 0 ? `, no total de ${reais(o.total)}` : ''}, com valores válidos até ${dataSimples(o.validade)}:\n${link}`;
 
+// Fechar venda: exige cliente, modelo (lista do Vendas Royal), chassi e previsão de entrega.
+// Ao confirmar, o banco cria a solicitação da peça em falta e avisa ADM, supervisor e vendedor.
+const fecharVenda = (o, jPai) => {
+  const j = janela({
+    titulo: `Fechar venda — nº ${num4(o.id)}`,
+    corpo: `<p class="rb-apoio">Confirme os dados da venda. O ADM e o supervisor da loja recebem o aviso por e-mail, com você em cópia. Peça em falta vira solicitação automática ao ADM.</p>
+<form id="f-fv" class="rb-form" autocomplete="off">
+<label class="rb-campo">Nome do cliente<input class="rb-entrada" name="cli" maxlength="80" required value="${esc(o.cliente || '')}"></label>
+<label class="rb-campo">Modelo<select class="rb-entrada" name="mod" required><option value="">Carregando…</option></select></label>
+<label class="rb-campo">Chassi<input class="rb-entrada" name="cha" maxlength="40" required autocomplete="off"></label>
+<label class="rb-campo">Previsão de entrega<input class="rb-entrada" name="prev" type="date" min="${isoLocal()}" required></label>
+<p class="rb-erro-campo" role="alert" hidden></p></form>`,
+    pe: `<button type="button" class="rb-bt" data-fechar>Cancelar</button><button class="rb-bt pri" form="f-fv">Confirmar fechamento</button>`
+  });
+  const f = j.q('form').elements, sel = f.mod;
+  db.modelos().then(ms => {
+    const lista = Array.isArray(ms) ? ms : [];
+    sel.innerHTML = `<option value="">Escolha o modelo</option>${lista.map(m => `<option value="${esc(m)}" ${o.modelo === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}`;
+    if (o.modelo && !lista.includes(o.modelo)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(o.modelo)}" selected>${esc(o.modelo)}</option>`);
+    if (!lista.length) sel.insertAdjacentHTML('beforeend', '<option value="" disabled>Nenhum modelo cadastrado</option>');
+  }).catch(() => { sel.innerHTML = '<option value="">Não foi possível carregar os modelos</option>'; });
+  const falha = t => { const a = j.q('[role=alert]'); a.hidden = false; a.textContent = t; };
+  j.q('form').onsubmit = e => {
+    e.preventDefault();
+    const cli = f.cli.value.trim(), mod = f.mod.value, cha = f.cha.value.trim(), prev = f.prev.value;
+    if (!cli) return falha('Informe o nome do cliente.');
+    if (!mod) return falha('Escolha o modelo.');
+    if (!cha) return falha('Informe o chassi.');
+    if (!prev) return falha('Informe a previsão de entrega.');
+    ocupar(j.q('.pri'), async () => {
+      let r;
+      try { r = await db.fecharVenda(o.id, cli, mod, cha, prev) } catch (x) { return falha(x?.message || 'Não foi possível fechar a venda.') }
+      j.fechar(); if (jPai) jPai.fechar();
+      const falta = r?.falta || 0;
+      aviso(falta > 0
+        ? `Venda fechada. ${plural(falta, 'peça em falta foi solicitada', 'peças em falta foram solicitadas')} ao ADM, com aviso de urgência por e-mail.`
+        : 'Venda fechada. Aviso enviado por e-mail.');
+      lerOrcamentos().catch(() => { });
+    });
+  };
+};
+
 // mudancas: valores que ficaram diferentes do que a tela mostrava. O envio só libera depois de a pessoa ver.
 export const abrirOrcamento = (o, recem, mudancas = []) => {
   if (!o) return;
@@ -93,8 +135,10 @@ ${o.obs ? `<p class="det-obs"><b>Observação:</b> ${esc(o.obs)}</p>` : ''}
       j.pe.innerHTML = `<p class="rb-erro-campo cheia" role="alert">${esc(x?.message || 'Não foi possível montar o PDF.')}</p><button type="button" class="rb-bt" data-refazer>Tentar de novo</button>`; return;
     }
     let partilha = false; try { partilha = !!navigator.canShare?.({ files: [arquivo] }) } catch { /* navegador sem suporte */ }
-    j.pe.innerHTML = `<p class="rb-apoio cheia" role="status" data-estado ${partilha ? '' : 'hidden'}>${partilha ? 'No próximo passo, escolha o WhatsApp.' : ''}</p>
-${partilha ? `<button type="button" class="rb-bt pri" data-partilhar ${trava()}>${icone('conversa')}Enviar PDF</button><button type="button" class="rb-bt" data-link ${trava()}>Enviar link</button>` : `<button type="button" class="rb-bt pri" data-link ${trava()}>${icone('conversa')}Enviar pelo WhatsApp</button>`}
+    // Direto ao WhatsApp do cliente (PC ou celular): abre a conversa do número com o link do PDF.
+    j.pe.innerHTML = `<p class="rb-apoio cheia" role="status" data-estado hidden></p>
+<button type="button" class="rb-bt pri" data-link ${trava()}>${icone('conversa')}Enviar pelo WhatsApp</button>
+${partilha ? `<button type="button" class="rb-bt" data-partilhar ${trava()}>Enviar como arquivo</button>` : ''}
 <button type="button" class="rb-bt" data-baixar>${icone('baixar')}Baixar PDF</button>`;
   };
   if (mudancas.length) j.pe.innerHTML = '<p class="rb-apoio cheia">Confira os valores que mudaram para liberar o envio.</p>'; else preparar();
@@ -117,9 +161,10 @@ ${partilha ? `<button type="button" class="rb-bt pri" data-partilhar ${trava()}>
     else if ('baixar' in t) { baixarArquivo(arquivo.name, blob); aviso('PDF baixado.') }
     else if ('refazer' in t) preparar();
     else if ('editar' in t || 'duplicar' in t) { if (await editar(o, 'duplicar' in t)) j.fechar() }
+    else if (t.st === 'fechado') fecharVenda(o, j);
     else if (t.st) ocupar(b, async () => {
       try { await db.situacaoOrcamento(o.id, t.st) } catch (x) { return aviso(x?.message || 'Não foi possível alterar.') }
-      j.fechar(); aviso({ fechado: 'Venda marcada como fechada.', perdido: 'Venda marcada como perdida.', aberto: 'Orçamento reaberto.' }[t.st]); lerOrcamentos().catch(() => { });
+      j.fechar(); aviso({ perdido: 'Venda marcada como perdida.', aberto: 'Orçamento reaberto.' }[t.st]); lerOrcamentos().catch(() => { });
     });
   });
 };

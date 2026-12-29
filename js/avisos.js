@@ -6,7 +6,7 @@ import { janela, aviso, vazio, ossos, ocupar, confirmar } from './ui.js';
 import { db } from './banco.js';
 
 let L = null, H = null, erro = '';
-const CH = [['compra', 'Compras'], ['transferencia', 'Transferências'], ['solicitacao', 'Pedidos de vendedores'], ['ativo', 'Ativo']];
+const CH = [['compra', 'Compras'], ['transferencia', 'Transferências'], ['solicitacao', 'Pedidos de vendedores'], ['fechamento', 'Venda fechada'], ['ativo', 'Ativo']];
 const lojaNome = l => l ? LOJAS[IDX_LOJA[l]] : 'As duas lojas';
 const chave = (d, [k, t]) => `<label class="rb-chave"><input type="checkbox" role="switch" data-d="${d.id}" data-k="${k}" data-f="${k}-${d.id}" ${d[k] ? 'checked' : ''}><span>${t}</span></label>`;
 const pintar = () => {
@@ -18,7 +18,7 @@ const pintar = () => {
     : `<div class="rb-cartao">${vazio('avisos', 'Ninguém recebe avisos ainda', 'Cadastre estoquistas e gestores. Quando um pedido for emitido, o PDF segue para quem estiver marcado.', '<button type="button" class="rb-bt pri" data-novo>Cadastrar a primeira pessoa</button>')}</div>`);
   $('av-novo').hidden = !L.length;
 };
-const MOT = { compra: 'Compra', transferencia: 'Transferência', solicitacao: 'Pedido de vendedor', teste: 'Teste' }, ST = { enviando: ['Enviando', 'info'], enviado: ['Enviado', 'ok'], erro: ['Não enviado', 'erro'] };
+const MOT = { compra: 'Compra', transferencia: 'Transferência', solicitacao: 'Pedido de vendedor', fechamento: 'Venda fechada', teste: 'Teste' }, ST = { enviando: ['Enviando', 'info'], enviado: ['Enviado', 'ok'], erro: ['Não enviado', 'erro'] };
 const pintarHist = () => {
   if (!H) return;
   pintarEm($('av-h'), H.length ? `<ul class="rb-cartao rb-lista hist">${H.map(m => `<li><b>${MOT[m.motivo] || esc(m.motivo)}</b><span>${m.para == '(ninguém)' ? 'Ninguém recebeu' : esc(m.para)}</span><small>${m.referencia && m.motivo != 'teste' ? esc(m.referencia) + ', ' : ''}${dataHora(m.em)}</small><span class="rb-selo ${ST[m.st]?.[1] || ''}">${ST[m.st]?.[0] || esc(m.st)}</span>${m.detalhe ? `<p class="hist-d">${esc(m.detalhe)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="rb-apoio">Nenhum e-mail enviado até agora.</p>');
@@ -28,11 +28,11 @@ const lerHist = async () => { try { H = await db.emails(); pintarHist() } catch 
 const amigavel = x => /duplicate|unique/i.test(x?.message || '') ? 'Este e-mail já está cadastrado.' : x?.message || 'Não foi possível salvar. Tente de novo.';
 
 const editar = d => {
-  const novo = !d; d ??= { nome: '', email: '', loja: null, compra: true, transferencia: true, solicitacao: false, ativo: true };
+  const novo = !d; d ??= { nome: '', email: '', loja: null, compra: true, transferencia: true, solicitacao: false, fechamento: false, ativo: true };
   const j = janela({
     titulo: novo ? 'Cadastrar pessoa' : 'Editar pessoa', corpo: `<form id="f-dest" class="rb-form" novalidate><label class="rb-campo">Nome<input class="rb-entrada" name="nome" maxlength="80" autocomplete="off" value="${esc(d.nome)}" autofocus></label><label class="rb-campo">E-mail<input class="rb-entrada" name="email" type="email" maxlength="254" autocomplete="off" value="${esc(d.email)}"></label>
 <label class="rb-campo">Loja<small>Compras avisam a loja que recebe. Transferências avisam as duas.</small><select class="rb-entrada" name="loja"><option value="">As duas lojas</option><option value="RP" ${d.loja == 'RP' ? 'selected' : ''}>Rio Preto</option><option value="PP" ${d.loja == 'PP' ? 'selected' : ''}>Prudente</option></select></label>
-<fieldset class="grupo"><legend>Recebe avisos de</legend>${CH.slice(0, 3).map(([k, t]) => `<label class="rb-chave"><input type="checkbox" role="switch" name="${k}" ${d[k] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset><p class="rb-erro-campo" role="alert" hidden></p></form>`,
+<fieldset class="grupo"><legend>Recebe avisos de</legend>${CH.slice(0, 4).map(([k, t]) => `<label class="rb-chave"><input type="checkbox" role="switch" name="${k}" ${d[k] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset><p class="rb-erro-campo" role="alert" hidden></p></form>`,
     pe: `<button type="button" class="rb-bt" data-fechar>Cancelar</button><button class="rb-bt pri" form="f-dest">${novo ? 'Cadastrar' : 'Salvar'}</button>`
   });
   const f = j.q('form').elements, falha = (t, c) => { const e = j.q('[role=alert]'); e.hidden = false; e.textContent = t; c?.focus() };
@@ -42,7 +42,7 @@ const editar = d => {
     if (!nome) return falha('Escreva o nome.', f.nome);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return falha('Confira o e-mail.', f.email);
     ocupar(j.q('.pri'), async () => {
-      try { await db.salvarDestinatario({ id: d.id, nome, email, loja: f.loja.value || null, compra: f.compra.checked, transferencia: f.transferencia.checked, solicitacao: f.solicitacao.checked, ativo: d.ativo }) } catch (x) { return falha(amigavel(x)) }
+      try { await db.salvarDestinatario({ id: d.id, nome, email, loja: f.loja.value || null, compra: f.compra.checked, transferencia: f.transferencia.checked, solicitacao: f.solicitacao.checked, fechamento: f.fechamento.checked, ativo: d.ativo }) } catch (x) { return falha(amigavel(x)) }
       await ler(); j.fechar(); aviso(novo ? `${nome} vai receber os avisos marcados.` : 'Dados salvos.');
     });
   };
