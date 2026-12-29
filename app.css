@@ -310,3 +310,35 @@ body{--rb-aviso-base:var(--rb-barra)}
   .rep.val tr[data-c]>td{width:170px;text-align:right;padding-inline:14px}.rep.val tr[data-c]>.vi{width:190px}
 }
 @media(min-width:980px) and (max-width:1279px){.rep.val tr[data-c]>td,.rep.val tr[data-c]>.vi{width:135px}}
+
+/* =====================================================================
+   TEMA ESCURO: ajustes das telas
+   Só corrige cores que assumiam fundo claro e acrescenta os brilhos.
+   ===================================================================== */
+/* entrada: brilho suave de brasa atrás do cartão de login/carregando */
+.cheia-tela{background:radial-gradient(68% 70% at 50% -5%,rgba(255,90,46,.14),transparent 62%),radial-gradient(50% 60% at 50% 115%,rgba(209,24,19,.12),transparent 60%),var(--rb-mesa)}
+.login{box-shadow:var(--rb-s2),inset 0 0 0 1px var(--rb-linha);border-top:3px solid transparent;border-image:var(--grad-marca) 1}
+/* superfícies das telas ganham um fio de contorno */
+.peca,.motor,.sol,.res,.orc-i,.sug-i,.dest,.ace,.solta,.val-prog,.hist li{box-shadow:inset 0 0 0 1px var(--rb-linha)}
+/* realces de linha ao passar o mouse (eram #f8f9fa) */
+.linha:hover,.motor a:hover,.rep tr[data-c]:hover>*{background:var(--rb-hover)}
+.solta:hover,.solta.sobre{background:var(--rb-hover);border-color:var(--rb-tinta)}
+/* botão da moto (celular): fundo claro com texto escuro (era tinta + branco) */
+.bt-moto{background:var(--rb-tinta);color:var(--rb-mesa)}
+.bt-moto small{color:rgba(12,10,15,.66)}
+/* barra do orçamento em andamento: superfície elevada escura */
+.barra-orc{background:#211c28;color:var(--rb-tinta);box-shadow:var(--rb-s2),inset 0 0 0 1px var(--rb-linha)}
+.barra-orc small{color:var(--rb-tinta-2)}
+.barra-ir{background:var(--grad-marca);color:#fff}
+.barra-orc:hover .barra-ir{filter:brightness(1.1)}
+/* tabela de digitação (reposição/valores): campos escuros */
+.rep input{background:var(--rb-papel);border-color:var(--rb-linha-campo);color:var(--rb-tinta)}
+.rep input::placeholder{color:#8b848f}
+.rep input:disabled{background:var(--rb-mesa-2)}
+.rep input.cheio{background:var(--rb-tinta);border-color:var(--rb-tinta);color:var(--rb-mesa)}
+/* peça zerada nas duas lojas: discreta, sem "multiply" (que some no escuro) */
+.peca.fim{box-shadow:inset 0 0 0 1px var(--rb-linha)}
+.peca.fim .foto{mix-blend-mode:normal;opacity:.5}
+.peca.fim .rb-bt{border-color:var(--rb-linha-campo)}
+/* anel do indicador de estoque zerado */
+.est dt::before{border-color:var(--rb-linha-campo)}
