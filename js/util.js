@@ -32,14 +32,17 @@ export const telefone = t => {
   return `(${d.slice(0, 2)}) ${d.slice(2, m)}${d.length > m ? '-' + d.slice(m) : ''}`;
 };
 
-// Aceita "1.250,00", "1250", "1250.5". Vazio = null. Inválido = NaN.
-export const lerValor = texto => {
-  const t = String(texto).replace(/[R$\s]/g, '');
+// Dinheiro em português: "150", "150,5", "1.234,56", "R$ 80,00" e também "150.00". Vazio = null.
+// Na dúvida ("1,234.56", letras, negativo) devolve NaN: melhor perguntar do que gravar errado.
+export const lerValor = (texto, max = 999999.99) => {
+  const t = String(texto ?? '').replace(/R\$|\s/gi, '');
   if (!t) return null;
-  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
-  const v = Math.round(n * 100) / 100;
-  return v > 0 && v < 1e6 ? v : NaN;
+  const n = /^(\d+|\d{1,3}(\.\d{3})+)(,\d{0,2})?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : /^\d+\.\d{1,2}$/.test(t) ? Number(t) : NaN;
+  return n > 0 && n <= max ? Math.round(n * 100) / 100 : NaN;
 };
+// Mão de obra: zero é o mesmo que vazio (sem instalação no valor)
+export const lerMaoDeObra = t => /^(R\$)?\s*0+([.,]0*)?$/i.test(String(t).trim()) ? null : lerValor(t, 99999);
+export const comCentavos = v => v == null ? '' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const espera = ms => new Promise(r => setTimeout(r, ms));
 

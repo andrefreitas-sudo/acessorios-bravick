@@ -72,3 +72,11 @@ export const quantidade = (v, rotulo, attrs = '', max = 999) => `<span class="rb
 export const nota = (tipo, html) => `<div class="rb-nota ${tipo}">${icone(tipo == 'alerta' || tipo == 'erro' ? 'alerta' : tipo == 'ok' ? 'certo' : 'info')}<div>${html}</div></div>`;
 export const vazio = (ic, titulo, texto, botao = '') => `<div class="rb-vazio">${icone(ic)}<h2>${esc(titulo)}</h2>${texto ? `<p>${esc(texto)}</p>` : ''}${botao}</div>`;
 export const ossos = (n, alt = 72) => `<div class="ossos" role="status"><span class="rb-oculto">Carregando</span>${'<span class="rb-osso" style="height:' + alt + 'px"></span>'.repeat(n)}</div>`;
+
+// Enter e setas andam na coluna, como em uma planilha. Cada campo traz data-j = número da coluna.
+export const andarNaColuna = t => t.addEventListener('keydown', e => {
+  if (e.target.dataset.j == null || !['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  const todas = [...t.querySelectorAll(`tr[data-c]:not([hidden]) input[data-j="${e.target.dataset.j}"]`)], i = todas.indexOf(e.target) + (e.key == 'ArrowUp' || (e.key == 'Enter' && e.shiftKey) ? -1 : 1);
+  if (todas[i]) { todas[i].focus({ preventScroll: true }); todas[i].scrollIntoView({ block: 'nearest' }) } else if (e.key == 'Enter') e.target.blur();
+});

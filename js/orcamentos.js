@@ -1,5 +1,5 @@
 // Orçamentos salvos: lista, detalhe e envio ao cliente (compartilhar, link no WhatsApp, baixar).
-import { E, ao } from './estado.js';
+import { E, ao, textoInstalacao } from './estado.js';
 import { $, esc, reais, plural, telefone, dataSimples, dataCurta, isoLocal, pintarEm, nomePessoa, num4, semAcento, baixarArquivo } from './util.js';
 import { icone } from './icones.js';
 import { nomeBonito } from './nomes.js';
@@ -65,13 +65,14 @@ const mensagem = (o, link) => `Olá${o.cliente ? ', ' + primeiroNome(o.cliente) 
 export const abrirOrcamento = (o, recem, mudancas = []) => {
   if (!o) return;
   const sem = o.itens.filter(i => i.v == null).length, venc = vencido(o);
+  const inst = textoInstalacao(o.itens);
   const podeEditar = meu(o) && o.st == 'aberto';
   const j = janela({
     titulo: `Orçamento nº ${num4(o.id)}`, tipo: 'painel',
     corpo: `${E.como ? nota('info', SO_CONSULTA) : ''}${mudancas.length ? `<div class="mudou" data-mudou>${nota('alerta', `<b>Confira antes de enviar.</b><ul>${mudancas.map(m => `<li>${esc(textoMudanca(m))}</li>`).join('')}</ul>O total agora é ${reais(o.total || 0)}.<br><button type="button" class="rb-bt" data-entendi>Entendi, usar estes valores</button>`)}</div>` : ''}${recem ? nota('ok', '<b>Orçamento salvo.</b> Agora é só enviar ao cliente.') : ''}
 <div class="det-orc"><p><b class="rb-t-secao">${esc(o.cliente || 'Sem nome')}</b> ${selo(o)}</p><p class="rb-apoio">${o.telefone ? telefone(o.telefone) + '. ' : ''}Feito em ${dataCurta(o.criado_em)} por ${esc(nomePessoa(o.vendedor_nome))}, ${LOJAS_LONGO[IDX_LOJA[o.loja]] || ''}. ${venc ? 'Venceu' : 'Vale até'} ${venc ? 'em ' : ''}${dataSimples(o.validade)}.${o.moto ? ` Moto: ${esc(MOTOS[MOD.indexOf(o.moto)] || o.moto)}.` : ''}</p></div>
 ${venc ? nota('alerta', 'A validade passou. Use Duplicar para refazer com os valores de hoje.') : ''}
-<ul class="itens">${o.itens.map(i => `<li>${foto(E.por[i.c], 'mini')}<div><b>${esc(nomeBonito(i.n))}</b><small class="rb-cod">${esc(i.c)}, ${plural(i.q, 'unidade', 'unidades')}${i.v != null && i.q > 1 ? ` a ${reais(i.v)}` : ''}</small></div><span class="rb-num">${i.v == null ? 'A consultar' : reais(i.v * i.q)}</span></li>`).join('')}</ul>
+<ul class="itens">${o.itens.map(i => `<li>${foto(E.por[i.c], 'mini')}<div><b>${esc(nomeBonito(i.n))}</b><small class="rb-cod">${esc(i.c)}, ${plural(i.q, 'unidade', 'unidades')}${i.v != null && i.q > 1 ? ` a ${reais(i.v)}` : ''}</small>${inst(i) ? `<small class="inst">${inst(i)}</small>` : ''}</div><span class="rb-num">${i.v == null ? 'A consultar' : reais(i.v * i.q)}</span></li>`).join('')}</ul>
 <p class="orc-total"><span>Total</span><b>${reais(o.total || 0)}</b></p>${sem ? `<p class="rb-apoio">${plural(sem, 'peça com valor a consultar ficou', 'peças com valor a consultar ficaram')} fora do total.</p>` : ''}
 ${o.obs ? `<p class="det-obs"><b>Observação:</b> ${esc(o.obs)}</p>` : ''}
 <div class="det-gestao"><h3 class="rb-t-secao">Como ficou a venda?</h3><div class="rb-acoes">${o.st == 'aberto' ? `<button type="button" class="rb-bt peq" data-st="fechado" ${trava()}>${icone('certo')}Cliente fechou</button><button type="button" class="rb-bt peq" data-st="perdido" ${trava()}>${icone('fechar')}Venda perdida</button>` : `<button type="button" class="rb-bt peq" data-st="aberto" ${trava()}>Reabrir</button>`}</div>

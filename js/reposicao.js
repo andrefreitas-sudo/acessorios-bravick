@@ -4,7 +4,7 @@ import { $, esc, plural, unidades, pintarEm, copiar, baixarArquivo, usarExcel, n
 import { icone } from './icones.js';
 import { nomeBonito } from './nomes.js';
 import { MOTOS, CATS, LOJAS, LISTAS, TIPOS, foto } from './dados.js';
-import { janela, aviso, nota, vazio, ossos, ocupar, confirmar } from './ui.js';
+import { andarNaColuna, janela, aviso, nota, vazio, ossos, ocupar, confirmar } from './ui.js';
 import { db, reler } from './banco.js';
 import { preparar, indexar } from './busca.js';
 import * as proj from './projecao.js';
@@ -196,13 +196,7 @@ ${CATS.map((t, k) => { const l = E.itens.filter(d => d.k == k); return l.length 
     t.addEventListener('focusin', e => e.target.matches('input') && e.target.select());
     t.addEventListener('focusout', e => { const c = e.target.closest('tr')?.dataset.c; if (c) setTimeout(() => pintarLinha(c)) });
     t.addEventListener('wheel', e => { if (e.target == document.activeElement && e.target.type == 'number') e.target.blur() }, { passive: true });
-    // Enter e setas andam na coluna, como em uma planilha
-    t.addEventListener('keydown', e => {
-      if (!e.target.dataset.k || !['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
-      e.preventDefault();
-      const todas = [...t.querySelectorAll(`tr[data-c]:not([hidden]) input[data-j="${e.target.dataset.j}"]`)], i = todas.indexOf(e.target) + (e.key == 'ArrowUp' || (e.key == 'Enter' && e.shiftKey) ? -1 : 1);
-      if (todas[i]) { todas[i].focus({ preventScroll: true }); todas[i].scrollIntoView({ block: 'nearest' }) }
-    });
+    andarNaColuna(t);
     $('rep-b').oninput = filtrar;
     el.addEventListener('change', e => { if (e.target.dataset.x) { F[e.target.dataset.x] = e.target.value; filtrar() } });
     el.addEventListener('click', e => {

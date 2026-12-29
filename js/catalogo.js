@@ -1,5 +1,5 @@
 // Catálogo: escolher a moto, buscar, filtrar e ver as peças.
-import { E, ao, precoDe, SITUACAO_SOL } from './estado.js';
+import { E, ao, precoDe, instalado, SITUACAO_SOL } from './estado.js';
 import { $, esc, reais, plural, pintarEm, dataCurta } from './util.js';
 import { icone } from './icones.js';
 import { nomeBonito } from './nomes.js';
@@ -37,7 +37,7 @@ export const trocarMoto = () => {
 
 /* ---------- cartão da peça ---------- */
 export const estoqueHtml = d => `<dl class="est">${[E.minha, 1 - E.minha].map((u, i) => `<div class="${d.s[u] ? 'tem' : 'zero'}"><dt>${E.adm || i ? LOJAS[u] : 'Sua loja'}</dt><dd>${d.s[u]}</dd></div>`).join('')}</dl>`;
-export const precoHtml = c => { const v = precoDe(c); return v ? `<p class="preco">${reais(v)}</p>` : '<p class="preco consultar">Valor a consultar</p>' };
+export const precoHtml = (c, detalhe) => { const v = precoDe(c); return v ? `<p class="preco">${reais(v)}${instalado(c) ? '<small>Peça instalada</small>' : detalhe ? '<small>Somente a peça</small>' : ''}</p>` : '<p class="preco consultar">Valor a consultar</p>' };
 export const jaPedi = c => {
   const a = E.sols.filter(s => s.cod == c && ['nova', 'compra', 'transferencia'].includes(s.st));
   return a.length ? `Você já pediu ${a.reduce((t, s) => t + s.qtd, 0)}: ${SITUACAO_SOL(false)[a[0].st].toLowerCase()}.` : '';

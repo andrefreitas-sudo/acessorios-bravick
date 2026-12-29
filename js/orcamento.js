@@ -1,6 +1,6 @@
 /* Orçamento em andamento: a "cesta" que o vendedor monta com o cliente ao lado.
    Fica guardado neste aparelho até ser salvo no banco. */
-import { E, ao, avisar, precoDe } from './estado.js';
+import { E, ao, avisar, precoDe, instalado, textoInstalacao } from './estado.js';
 import { $, esc, reais, plural, telefone, soDigitos, isoLocal, pintarEm, num4, baixarArquivo } from './util.js';
 import { icone } from './icones.js';
 import { nomeBonito } from './nomes.js';
@@ -94,8 +94,8 @@ const alertaEstoque = i => {
   return `${base}. ${o ? `Há ${o} em ${outra}.` : `Também não há em ${outra}.`}`;
 };
 const linha = i => {
-  const d = E.por[i.c], v = precoDe(i.c), n = nomeBonito(d.n), al = alertaEstoque(i);
-  return `<li class="orc-i">${foto(d)}<div class="orc-n"><h3>${esc(n)}</h3><p class="rb-cod">${esc(i.c)}</p>${d.o ? `<p class="peca-al">${icone('alerta')}<span>${esc(d.o)}</span></p>` : ''}${serve(i.c) ? '' : `<p class="peca-al">${icone('alerta')}<span>Não serve na ${esc(nomeMoto(O.moto))}, segundo o catálogo.</span></p>`}${al ? `<p class="orc-al">${icone('estoque')}<span>${esc(al)}</span></p>` : ''}</div>
+  const d = E.por[i.c], v = precoDe(i.c), n = nomeBonito(d.n), al = alertaEstoque(i), inst = textoInstalacao(O.itens.map(x => ({ v: precoDe(x.c), i: instalado(x.c) })))({ v, i: instalado(i.c) });
+  return `<li class="orc-i">${foto(d)}<div class="orc-n"><h3>${esc(n)}</h3><p class="rb-cod">${esc(i.c)}</p>${inst ? `<p class="inst">${inst}</p>` : ''}${d.o ? `<p class="peca-al">${icone('alerta')}<span>${esc(d.o)}</span></p>` : ''}${serve(i.c) ? '' : `<p class="peca-al">${icone('alerta')}<span>Não serve na ${esc(nomeMoto(O.moto))}, segundo o catálogo.</span></p>`}${al ? `<p class="orc-al">${icone('estoque')}<span>${esc(al)}</span></p>` : ''}</div>
 <div class="orc-q">${quantidade(i.q, n, `data-orc="${i.c}"`)}</div>
 <div class="orc-v">${v ? `<b>${reais(v * i.q)}</b>${i.q > 1 ? `<small>${reais(v)} cada</small>` : ''}` : '<b>A consultar</b>'}</div>
 <button type="button" class="rb-bt leve icone peq" data-tira="${i.c}" aria-label="Retirar ${esc(n)}">${icone('lixo')}</button></li>`;
@@ -158,7 +158,7 @@ ${E.como ? nota('info', SO_CONSULTA) + '<button type="button" class="rb-bt cheio
 const previa = async () => {
   try {
     const { pdfOrcamento } = await import('./pdf.js');
-    const itens = O.itens.map(i => ({ c: i.c, n: E.por[i.c].n, q: i.q, v: precoDe(i.c) || null }));
+    const itens = O.itens.map(i => ({ c: i.c, n: E.por[i.c].n, q: i.q, v: precoDe(i.c) || null, i: instalado(i.c) }));
     baixarArquivo('Previa_Orcamento.pdf', await pdfOrcamento({ ...O, itens, previa: true, total: total(O.itens), vendedor_nome: E.nome, loja: SIGLA_LOJA[E.minha] }));
     aviso('Prévia baixada. Nada foi salvo.');
   } catch (x) { aviso(x?.message || 'Não foi possível montar o PDF.') }

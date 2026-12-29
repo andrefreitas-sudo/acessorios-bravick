@@ -14,6 +14,37 @@ begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
+-- =====================================================================
+-- Valor da peça instalada: preço da peça + mão de obra, num valor único.
+-- Só o ADM cadastra e vê as duas partes; vendedor e cliente veem só o total.
+-- =====================================================================
+alter table public.ace_itens add column if not exists mao_obra numeric(10,2) check (mao_obra is null or mao_obra > 0);
+-- calculadas pelo banco: nunca ficam diferentes das partes. Sem preço de peça não há valor (a consultar)
+alter table public.ace_itens add column if not exists valor numeric(12,2) generated always as
+  (case when coalesce(preco_manual, preco) > 0 then coalesce(preco_manual, preco) + coalesce(mao_obra, 0) end) stored;
+alter table public.ace_itens add column if not exists instalado boolean generated always as
+  (coalesce(preco_manual, preco) > 0 and mao_obra is not null) stored;
+revoke select on public.ace_itens from authenticated;
+grant select (cod, ordem, dados, valor, instalado) on public.ace_itens to authenticated;
+
+-- as duas partes, só para o ADM
+create or replace function public.ace_valores() returns json
+language plpgsql stable security definer set search_path = '' as $f$
+begin
+  if not public.ace_e_adm() then raise exception 'Apenas o ADM vê a composição dos valores.'; end if;
+  return (select coalesce(json_agg(json_build_object('cod', cod, 'preco', preco, 'preco_manual', preco_manual, 'mao_obra', mao_obra) order by ordem), '[]'::json)
+          from public.ace_itens);
+end $f$;
+-- mão de obra por unidade; nulo ou zero = sem instalação no valor
+create or replace function public.ace_mao_obra(p_cod text, p_valor numeric) returns void
+language plpgsql security definer set search_path = '' as $f$
+begin
+  if not public.ace_e_adm() then raise exception 'Apenas o ADM cadastra a mão de obra.'; end if;
+  if p_valor < 0 or p_valor > 99999 then raise exception 'Mão de obra inválida. Use um valor de até R$ 99.999,00.'; end if;
+  update public.ace_itens set mao_obra = nullif(round(p_valor, 2), 0) where cod = p_cod;
+  if not found then raise exception 'Peça não encontrada.'; end if;
+end $f$;
+
 do $g$ begin
   if to_regclass('public.ace_pedidos') is null then
     raise exception 'Rode antes o arquivo acessorios.sql (versão 1).'; end if;
@@ -182,14 +213,13 @@ begin
       raise exception 'Quantidade inválida na peça %. Use de 1 a 999.', r.c; end if;
   end loop;
   for r in
-    select i.cod, coalesce(i.dados->>'n', i.cod) as nome, t.q,
-           case when coalesce(i.preco_manual, i.preco) > 0 then coalesce(i.preco_manual, i.preco) end as preco
+    select i.cod, coalesce(i.dados->>'n', i.cod) as nome, t.q, i.valor as preco, i.instalado
     from (select x->>'c' as c, sum((x->>'q')::int)::int as q, min(ord) as ord
           from jsonb_array_elements(p_itens) with ordinality as e(x, ord) group by 1) t
     join public.ace_itens i on i.cod = t.c order by t.ord
   loop
     if r.q > 999 then raise exception 'Quantidade inválida na peça %. Use de 1 a 999.', r.cod; end if;
-    v_itens := v_itens || jsonb_build_array(jsonb_build_object('c', r.cod, 'n', r.nome, 'q', r.q, 'v', r.preco));
+    v_itens := v_itens || jsonb_build_array(jsonb_build_object('c', r.cod, 'n', r.nome, 'q', r.q, 'v', r.preco, 'i', r.instalado));
     v_total := v_total + coalesce(r.preco * r.q, 0);
   end loop;
 
@@ -850,9 +880,9 @@ end $f$;
 do $g$ declare f record; begin
   for f in select p.oid::regprocedure as a, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
     and p.proname in ('ace_dest_conferir','ace_esc','ace_loja_nome','ace_travar','ace_mov_linhas','ace_pedido_antes','ace_pedido_mudou','ace_email_cota','ace_email_quantos','ace_email_falta','ace_email_html','ace_email_disparar','ace_emails_atualizar','ace_sol_avisar',
-      'ace_salvar_orcamento','ace_orcamento_situacao','ace_conferir_emails','ace_enviar_pedido','ace_teste_aviso','ace_sugestoes','ace_salvar_projecao','ace_movimento','ace_analisar','ace_emitir') loop
+      'ace_salvar_orcamento','ace_orcamento_situacao','ace_conferir_emails','ace_enviar_pedido','ace_teste_aviso','ace_sugestoes','ace_salvar_projecao','ace_movimento','ace_analisar','ace_emitir','ace_valores','ace_mao_obra') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.a);
-    if f.proname in ('ace_salvar_orcamento','ace_orcamento_situacao','ace_conferir_emails','ace_enviar_pedido','ace_teste_aviso','ace_sugestoes','ace_salvar_projecao','ace_movimento','ace_analisar','ace_emitir') then
+    if f.proname in ('ace_salvar_orcamento','ace_orcamento_situacao','ace_conferir_emails','ace_enviar_pedido','ace_teste_aviso','ace_sugestoes','ace_salvar_projecao','ace_movimento','ace_analisar','ace_emitir','ace_valores','ace_mao_obra') then
       execute format('grant execute on function %s to authenticated', f.a); end if;
   end loop;
 end $g$;

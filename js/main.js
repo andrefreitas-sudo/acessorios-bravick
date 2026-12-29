@@ -1,8 +1,8 @@
 // Entrada do sistema: login, menu, troca de telas e recarga automática.
-import { E, ao } from './estado.js';
+import { E, ao, aplicarPartes } from './estado.js';
 import { $, esc, nomePessoa, iniciais, pintarEm, dataHora } from './util.js';
 import { icone } from './icones.js';
-import { sb, ok, rpc, db, reler, vigiar } from './banco.js';
+import { sb, ok, rpc, db, COLUNAS, reler, vigiar } from './banco.js';
 import { MOTO_LINK, LOJAS_LONGO, IDX_LOJA } from './dados.js';
 import { janela, aviso, ocupar, ossos, confirmar, fecharJanelas } from './ui.js';
 import { carregarRascunho, temRascunho, apagarRascunhos, pintarBarra, telaOrcamento } from './orcamento.js';
@@ -14,7 +14,10 @@ import { telaPedidos } from './pedidos.js';
 import { telaEstoque, estoqueAberto } from './estoque.js';
 import { telaAvisos } from './avisos.js';
 import { telaAcessos } from './acessos.js';
-import { pendente } from './projecao.js';
+import { pendente as projPendente } from './projecao.js';
+import { telaValores, valoresPendentes } from './valores.js';
+
+const pendente = () => projPendente() || valoresPendentes();
 
 /* ---------- telas ---------- */
 const TELAS = {
@@ -25,6 +28,7 @@ const TELAS = {
   solicitacoes: { nome: 'Solicitações', ic: 'solicitar', grupo: 'Reposição', t: telaSolicitacoes, so: 'adm' },
   reposicao: { nome: 'Reposição', ic: 'reposicao', grupo: 'Reposição', t: telaReposicao, so: 'adm' },
   pedidos: { nome: 'Pedidos emitidos', curto: 'Pedidos', ic: 'pedidos', grupo: 'Reposição', t: telaPedidos, so: 'adm' },
+  valores: { nome: 'Valores e mão de obra', ic: 'etiqueta', grupo: 'Administração', t: telaValores, so: 'adm' },
   estoque: { nome: 'Atualizar estoque', ic: 'estoque', grupo: 'Administração', t: telaEstoque, so: 'adm' },
   avisos: { nome: 'Avisos por e-mail', ic: 'avisos', grupo: 'Administração', t: telaAvisos, so: 'adm' },
   acessos: { nome: 'Acessos', ic: 'acessos', grupo: 'Administração', t: telaAcessos, so: 'geral' }
@@ -148,7 +152,7 @@ const entrar = async () => {
     sessao = (await sb.auth.getSession()).data.session;
     if (!sessao) return E.dentro ? recado(FIM) : tela('vlogin');
     if (navigator.onLine === false) throw Error('Sem conexão.');   // não espera as tentativas da biblioteca
-    [e, itens, est] = await Promise.all([rpc('eu'), sb.from('ace_itens').select('*').order('ordem').then(ok), sb.from('ace_estoque').select('*').then(ok)]);
+    [e, itens, est] = await Promise.all([rpc('eu'), sb.from('ace_itens').select(COLUNAS).order('ordem').then(ok), sb.from('ace_estoque').select('*').then(ok)]);
   } catch (x) {
     if (/sessão terminou|jwt|session|token/i.test(x.message)) { if (E.dentro) return recado(FIM); await sb.auth.signOut({ scope: 'local' }); return tela('vlogin') }
     addEventListener('online', entrar, { once: true });
@@ -162,8 +166,9 @@ const entrar = async () => {
   E.eu = e; E.uid = sessao.user.id; E.como = lerComo(e.papel);
   E.pessoa = E.como ? E.como.id : E.uid; E.nome = nomePessoa(E.como?.nome || e.nome); E.minha = IDX_LOJA[E.como?.loja || e.loja] ?? 0;
   E.adm = e.papel != 'vendedor' && !E.como; E.geral = E.adm && e.papel == 'geral';
-  E.itens = itens.map(x => ({ ...x.dados, c: x.cod, s: s[x.cod] || [0, 0], v: x.preco == null ? null : +x.preco, pv: x.preco_manual == null ? null : +x.preco_manual }));
+  E.itens = itens.map(x => ({ ...x.dados, c: x.cod, s: s[x.cod] || [0, 0], valor: x.valor == null ? null : +x.valor, inst: !!x.instalado }));
   E.por = Object.fromEntries(E.itens.map(d => [d.c, d]));
+  if (E.adm) try { (await rpc('valores')).forEach(aplicarPartes) } catch (x) { return recado(`${icone('semrede')}<h1>Não foi possível carregar</h1><p>${esc(x.message)}</p>`, true) }
   carregarRascunho();
   $('como').hidden = !E.como;
   if (E.como) {

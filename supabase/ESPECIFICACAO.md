@@ -47,3 +47,9 @@ E-mail: Brevo via pg_net, chave no Vault `brevo_api_key`, remetente em public.co
 - Modo `?dentro=1` (iframe dentro do Vendas Royal): sem cabeçalho próprio, tema claro, postMessage({aceNovas:n}) ao pai, sem tela de login própria (mostra "Sua sessão terminou…").
 - localStorage com prefixo `ace-` (origem dividida com outros sistemas). signOut sempre {scope:'local'}.
 - Service worker só apaga caches com prefixo `acessorios-`.
+
+## Mão de obra e valor único (29/12)
+- `ace_itens.mao_obra` por unidade, cadastrada só pelo ADM geral e ADM Estoque. O banco calcula `valor` (peça + mão de obra) e `instalado` (bool).
+- Vendedor só consegue ler `cod, ordem, dados, valor, instalado` (nunca `select *`). As partes vêm de `ace_valores()` → `[{cod,preco,preco_manual,mao_obra}]`, só ADM.
+- `ace_mao_obra(p_cod, p_valor)`: nulo ou zero limpa. `ace_preco` continua valendo para a peça.
+- Itens do orçamento têm `i` = instalação incluída em `v`.

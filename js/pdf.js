@@ -1,6 +1,6 @@
 /* PDFs: orçamento do cliente e pedidos de compra ou transferência.
    Mesmo desenho nos dois: papel branco, um traço vermelho, fotos e números alinhados. */
-import { E } from './estado.js';
+import { E, textoInstalacao } from './estado.js';
 import { usarPDF, reais, dataSimples, dataHora, dataCurta, telefone, plural, nomePessoa, num4, unidades } from './util.js';
 import { nomeBonito } from './nomes.js';
 import { fotoJpeg, LOJAS_LONGO, IDX_LOJA, TIPO_NOME, TIPO_DESTINO, MOD, MOTOS } from './dados.js';
@@ -92,12 +92,12 @@ const linha = (cels, nome, extra) => Object.assign(cels, { nome: lat(nome), extr
 
 /* ---------- orçamento: nunca mostra estoque nem o nome da tabela da fábrica ---------- */
 export const pdfOrcamento = async o => {
-  const d = await novoDoc(o.previa ? 'Prévia de orçamento' : `Orçamento ${num4(o.id)}`), F = await fotosDe(o.itens), sem = o.itens.filter(i => i.v == null).length;
+  const d = await novoDoc(o.previa ? 'Prévia de orçamento' : `Orçamento ${num4(o.id)}`), F = await fotosDe(o.itens), sem = o.itens.filter(i => i.v == null).length, inst = textoInstalacao(o.itens);
   let y = cabecalho(d, o.previa ? 'Prévia de orçamento' : 'Orçamento', o.previa ? '' : num4(o.id), dataCurta(o.criado_em || Date.now()), 'Acessórios para motos Royal Enfield');
   y = ficha(d, y, [['Cliente', [o.cliente || 'Não informado', o.telefone && telefone(o.telefone), o.moto && `Moto: ${MOTOS[MOD.indexOf(o.moto)] || o.moto}`]], ['Atendido por', [nomePessoa(o.vendedor_nome), LOJAS_LONGO[IDX_LOJA[o.loja]]]], ['Valores válidos até', [dataSimples(o.validade)]]]);
   y = tabela(d, {
     startY: y + 3, head: [['', 'Peça', 'Quantidade', 'Valor unitário', 'Subtotal']],
-    body: o.itens.map(i => linha(['', '', String(i.q), i.v == null ? 'A consultar' : reais(i.v), i.v == null ? 'A consultar' : reais(i.v * i.q)], nomeBonito(i.n), 'Código ' + i.c)),
+    body: o.itens.map(i => linha(['', '', String(i.q), i.v == null ? 'A consultar' : reais(i.v), i.v == null ? 'A consultar' : reais(i.v * i.q)], nomeBonito(i.n), `Código ${i.c}${inst(i) ? '\n' + inst(i) : ''}`)),
     columnStyles: { 0: { cellWidth: 34 }, 2: { cellWidth: 22, halign: 'center' }, 3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 30, halign: 'right', fontStyle: 'bold' } }
   }, o.itens, F, 32);
   d.setFont(d.letra, 'normal').setFontSize(9.5);

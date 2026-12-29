@@ -6,6 +6,8 @@ Consulta de acessórios Royal Enfield, orçamentos para o cliente e reposição 
 - **ADM geral**: também define quem é ADM Estoque.
 - **Ver como vendedor** (menu da conta): o ADM geral escolhe uma pessoa e o ADM Estoque escolhe uma loja. A tela mostra o que o vendedor vê, com uma faixa azul fixa. É só consulta: a trava fica no `portao` de `js/banco.js`, por onde passa todo pedido ao servidor.
 
+- **Valores e mão de obra** (ADM geral e ADM Estoque): a mão de obra é por unidade e o banco soma no valor da peça. Vendedor, cliente, PDF e WhatsApp recebem só o total, com “Peça instalada” ou “Instalação incluída”. As duas partes vêm de `ace_valores()`, que o banco nega aos vendedores; por isso nunca use `select('*')` em `ace_itens`.
+
 No catálogo, a lista começa pelo que há na loja da pessoa, depois o que só há na outra loja, e termina com o que está zerado nas duas.
 
 ## Arquivos

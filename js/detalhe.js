@@ -1,6 +1,6 @@
 // Painel com tudo sobre uma peça: aplicação, observações, valor (ADM edita) e reposição (ADM).
-import { E, avisar, ao, precoDe } from './estado.js';
-import { esc, reais, copiar, lerValor, pintarEm } from './util.js';
+import { E, avisar, ao, precoPeca, recalcular } from './estado.js';
+import { esc, reais, copiar, lerValor, lerMaoDeObra, comCentavos, pintarEm } from './util.js';
 import { icone } from './icones.js';
 import { nomeBonito } from './nomes.js';
 import { MOTOS, LOJAS, TIPOS, foto, eAlerta } from './dados.js';
@@ -23,9 +23,9 @@ const pe = d => {
   return q ? orcar + (pedir?.('') || '') : (pedir?.('pri') || '') + orcar;   // um só botão vermelho
 };
 
-export const abrirPeca = c => {
+export const abrirPeca = (c, editarValor) => {
   const d = E.por[c]; if (!d) return;
-  const todos = d.m.length == MOTOS.length, ajustado = d.pv != null;
+  const todos = d.m.length == MOTOS.length;
   const j = janela({
     titulo: nomeBonito(d.n), tipo: 'painel', aoFechar: () => aberta = null, pe: pe(d),
     corpo: `${foto(d, 'grande')}
@@ -40,27 +40,46 @@ ${d.g ? `<section><h3 class="rb-t-secao">Nome na tabela da fábrica</h3><p>${esc
   const pintarPreco = editar => {
     const e = j.q('[data-preco]');
     if (editar) {
-      const v = precoDe(c);
-      e.innerHTML = `<form class="preco-ed"><label class="rb-campo">Valor de venda<input class="rb-entrada" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}"><small>${d.v ? `Tabela: ${reais(d.v)}. Deixe vazio para voltar a ela.` : 'Deixe vazio para mostrar “Valor a consultar”.'}</small></label><div class="rb-acoes"><button class="rb-bt pri">Salvar valor</button><button type="button" class="rb-bt" data-desiste>Cancelar</button></div><p class="rb-erro-campo" role="alert" hidden></p></form>`;
-      const f = e.querySelector('form'), i = f.querySelector('input'), erro = f.querySelector('[role=alert]');
-      i.focus(); i.select();
+      e.innerHTML = `<form class="preco-ed" novalidate><div class="rb-dupla"><label class="rb-campo">Valor da peça<input class="rb-entrada" name="p" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${comCentavos(precoPeca(d))}"></label>
+<label class="rb-campo">Mão de obra de instalação<input class="rb-entrada" name="m" inputmode="decimal" autocomplete="off" placeholder="Opcional" value="${comCentavos(d.mo)}"></label></div>
+<p class="rb-apoio">${d.v ? `Tabela da peça: ${reais(d.v)}. Deixe vazio para voltar a ela.` : 'Sem valor da peça, o vendedor vê “Valor a consultar”.'} Mão de obra por unidade.</p>
+<p class="preco-tot"><span data-rot></span><b data-tot></b></p><p class="rb-apoio">O vendedor e o cliente veem só o total.</p><p class="rb-erro-campo" role="alert" hidden></p>
+<div class="rb-acoes"><button class="rb-bt pri">Salvar valores</button><button type="button" class="rb-bt" data-desiste>Cancelar</button></div></form>`;
+      const f = e.querySelector('form'), { p, m } = f.elements, erro = f.querySelector('[role=alert]');
+      const falha = (t, i) => { erro.hidden = false; erro.textContent = t; i?.setAttribute('aria-invalid', 'true'); i?.focus() };
+      const somar = () => {
+        const vp = p.value.trim() ? lerValor(p.value) : d.v, vm = lerMaoDeObra(m.value), ruim = Number.isNaN(vp) || Number.isNaN(vm);
+        f.querySelector('[data-rot]').textContent = vm > 0 ? 'Valor da peça instalada' : 'Somente a peça';
+        f.querySelector('[data-tot]').textContent = ruim ? 'Confira os valores' : vp > 0 ? reais(vp + (vm || 0)) : 'Valor a consultar';
+      };
+      somar(); p.focus(); p.select();
+      f.oninput = ev => { erro.hidden = true; ev.target.removeAttribute('aria-invalid'); somar() };
       f.querySelector('[data-desiste]').onclick = () => { pintarPreco(); j.q('[data-editar]')?.focus() };
       f.onsubmit = ev => {
         ev.preventDefault();
-        const v = lerValor(i.value);
-        if (Number.isNaN(v)) { erro.hidden = false; erro.textContent = 'Digite um valor como 1.250,00.'; return i.focus() }
+        const v = lerValor(p.value), mo = lerMaoDeObra(m.value);
+        if (Number.isNaN(v)) return falha('Digite o valor da peça como 1.250,00.', p);
+        if (Number.isNaN(mo)) return falha('Digite a mão de obra como 150,00, até 99.999,00.', m);
         ocupar(f.querySelector('.pri'), async () => {
-          const dif = v && d.v ? (v - d.v) / d.v : 0;
-          if (Math.abs(dif) > .3 && !await confirmar({ titulo: 'Confira o valor', texto: `${reais(v)} está ${Math.round(Math.abs(dif) * 100)}% ${dif > 0 ? 'acima' : 'abaixo'} da tabela, que é ${reais(d.v)}. Os vendedores passam a ver o novo valor na hora.`, acao: 'Usar este valor', perigo: false, voltar: 'Corrigir' })) return i.focus();
-          try { const novo = v == null || v === d.v ? null : v; await db.preco(c, novo); d.pv = novo; pintarPreco(); j.q('[data-editar]')?.focus(); avisar('preco', c); aviso('Valor salvo.') }
-          catch (x) { erro.hidden = false; erro.textContent = x?.message || 'Não foi possível salvar o valor.' }
+          const novo = v == null || v === d.v ? null : v, mudaPeca = novo !== d.pv, dif = v && d.v ? (v - d.v) / d.v : 0;
+          if (mudaPeca && Math.abs(dif) > .3 && !await confirmar({ titulo: 'Confira o valor', texto: `${reais(v)} está ${Math.round(Math.abs(dif) * 100)}% ${dif > 0 ? 'acima' : 'abaixo'} da tabela, que é ${reais(d.v)}. Os vendedores passam a ver o novo valor na hora.`, acao: 'Usar este valor', perigo: false, voltar: 'Corrigir' })) return p.focus();
+          let feito = false;
+          try {
+            if (mudaPeca) { await db.preco(c, novo); d.pv = novo; feito = true }
+            if (mo !== d.mo) { await db.maoDeObra(c, mo); d.mo = mo; feito = true }
+            recalcular(d); pintarPreco(); j.q('[data-editar]')?.focus(); avisar('preco', c); aviso('Valores salvos.');
+          } catch (x) {
+            if (feito) { recalcular(d); avisar('preco', c) }
+            falha((feito ? 'O valor da peça foi salvo, mas a mão de obra não. ' : '') + (x?.message || 'Não foi possível salvar.'));
+          }
         });
       };
       return;
     }
-    e.innerHTML = `${precoHtml(c)}${E.adm ? `<button type="button" class="rb-bt leve peq" data-editar>${icone('editar')}${precoDe(c) ? 'Alterar valor' : 'Informar valor'}</button>${ajustado || d.pv != null ? '<span class="rb-selo">Ajustado pelo ADM</span>' : ''}` : ''}`;
+    const pc = precoPeca(d);
+    e.innerHTML = `${precoHtml(c, true)}${E.adm ? `<button type="button" class="rb-bt leve peq" data-editar>${icone('editar')}${pc || d.mo ? 'Alterar valores' : 'Informar valores'}</button>${d.pv != null ? '<span class="rb-selo">Peça ajustada pelo ADM</span>' : ''}<p class="rb-apoio partes">${pc ? `Peça ${reais(pc)}` : 'Peça sem valor'}${d.mo ? `, mão de obra ${reais(d.mo)}` : ', sem mão de obra cadastrada'}. Só o ADM vê esta linha.</p>` : ''}`;
   };
-  pintarPreco();
+  pintarPreco(editarValor);
 
   j.el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;

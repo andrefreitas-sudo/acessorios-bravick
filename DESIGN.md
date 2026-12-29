@@ -30,6 +30,7 @@ Balcão de peças: fundo cinza claro (a mesa), superfícies brancas (o papel) e 
 | Fichas e abas | `rb-ficha` (filtro) `rb-abas` (partes da mesma tela) | `aria-pressed` e `aria-current` definem o visual |
 | Superfície e lista | `rb-cartao` `rb-lista` | |
 | Tabela | `rb-tabela`, células numéricas `n` | |
+| Tabela de digitação | `rep` em `app.css`, com `andarNaColuna()` de `js/ui.js` | uma linha por item, Enter e setas descem a coluna, grava sozinha e mostra o estado no topo. Vira cartões abaixo de 980 px |
 | Selo, contador, recado | `rb-selo` `rb-conta` `rb-nota` + `ok`, `alerta`, `info`, `erro` | |
 | Painel e diálogo | `rb-painel` `rb-dialogo` | `<dialog>`: Esc fecha e o foco volta. Painel sobe no celular e entra pela direita no computador |
 | Aviso, vazio, carregando | `rb-aviso` `rb-vazio` `rb-osso` | vazio sempre diz o próximo passo. O aviso encaixa acima do menu (`--rb-aviso-base`) ou acima dos botões da janela, some em até 6 s e ao trocar de tela |

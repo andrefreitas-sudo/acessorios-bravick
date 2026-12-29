@@ -1,9 +1,9 @@
 // Guarda só a interface, a fonte e as fotos. Estoque, preços e pedidos vêm sempre do banco.
 // Ao publicar uma mudança, aumente o número da versão.
-const V = 'acessorios-v4';
+const V = 'acessorios-v5';
 const BASE = ['./', 'index.html', 'ui.css', 'app.css', 'config.js', 'manifest.webmanifest', 'vendor/supabase.js', 'icons/icon-192.png',
   'vendor/fonts/mona-sans-latin.woff2', 'vendor/fonts/mona-sans-pdf-regular.ttf', 'vendor/fonts/mona-sans-pdf-semibold.ttf', 'vendor/jspdf.js', 'vendor/autotable.js',
-  ...['acessos', 'avisos', 'banco', 'busca', 'catalogo', 'dados', 'detalhe', 'estado', 'estoque', 'icones', 'main', 'nomes', 'orcamento', 'orcamentos', 'pdf', 'pedidos', 'projecao', 'reposicao', 'solicitacoes', 'ui', 'util'].map(n => `js/${n}.js`)];
+  ...['acessos', 'avisos', 'banco', 'busca', 'catalogo', 'dados', 'detalhe', 'estado', 'estoque', 'icones', 'main', 'nomes', 'orcamento', 'orcamentos', 'pdf', 'pedidos', 'projecao', 'reposicao', 'solicitacoes', 'ui', 'util', 'valores'].map(n => `js/${n}.js`)];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.allSettled(BASE.map(a => c.add(a)))).then(() => self.skipWaiting())));
 

@@ -1,6 +1,6 @@
 /* Acesso ao Supabase. Lê a cada 30 s e logo depois de cada gravação.
    Uma leitura que começou antes de uma gravação é descartada (veja "seq"). */
-import { E, avisar } from './estado.js';
+import { E, avisar, aplicarValor, aplicarPartes } from './estado.js';
 
 /* ---------- trava do "ver como vendedor" ----------
    Todo pedido ao servidor passa por aqui. Nesse modo só passam as leituras desta lista;
@@ -71,13 +71,18 @@ export const lerOrcamentos = async () => {
   E.orcsOk = true; avisar('orcs');
 };
 
-// Só código e valores: leve, para o preço que o ADM mudou chegar às telas abertas. Devolve true se algo mudou.
+// Só código e valor: leve, para a mudança do ADM chegar às telas abertas. Devolve true se algo mudou.
+// As partes (peça e mão de obra) só são pedidas na tela do ADM; o banco nega aos vendedores.
+export const COLUNAS = 'cod,ordem,dados,valor,instalado';
+let segurar = () => false;                       // valores.js avisa quais peças estão sendo gravadas
+export const naoMexer = f => segurar = f;
 export const lerPrecos = async () => {
-  const l = await sb.from('ace_itens').select('cod,preco,preco_manual').then(ok); let mudou = false;
-  l.forEach(x => {
-    const d = E.por[x.cod], v = x.preco == null ? null : +x.preco, pv = x.preco_manual == null ? null : +x.preco_manual;
-    if (d && (d.v !== v || d.pv !== pv)) { d.v = v; d.pv = pv; mudou = true }
-  });
+  const s = seq;
+  const [l, partes] = await Promise.all([sb.from('ace_itens').select('cod,valor,instalado').then(ok), E.adm ? rpc('valores') : []]);
+  if (s != seq) return false;                    // alguém gravou no meio da leitura: vale a próxima
+  let mudou = false;
+  l.forEach(x => { if (!segurar(x.cod) && aplicarValor(x)) mudou = true });
+  partes.forEach(x => { if (!segurar(x.cod) && aplicarPartes(x)) mudou = true });
   if (mudou) avisar('preco');
   return mudou;
 };
@@ -105,7 +110,8 @@ export const db = {
   // devolve a linha atual; ok=false quando outra pessoa mudou o valor antes
   salvarProjecao: (c, campos, antes) => grava(() => rpc('salvar_projecao', { p_cod: c, p_campos: campos, p_antes: antes })),
   sugestoes: () => rpc('sugestoes'),
-  preco: (c, v) => rpc('preco', { p_cod: c, p_valor: v }),
+  preco: (c, v) => grava(() => rpc('preco', { p_cod: c, p_valor: v })),
+  maoDeObra: (c, v) => grava(() => rpc('mao_obra', { p_cod: c, p_valor: v })),
   emitir: p => grava(() => rpc('emitir', { p_tipo: p.tipo, p_itens: p.itens, p_resp: p.resp, p_obs: p.obs, p_limpar: true })),
   situacaoPedido: (n, s) => grava(() => sb.from('ace_pedidos').update({ st: s }).eq('numero', +n).then(ok)),
   enviarPedido: (n, pdf) => rpc('enviar_pedido', { p_numero: +n, p_pdf: pdf }),
