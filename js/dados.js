@@ -1,6 +1,6 @@
 // Constantes do catálogo e acesso às fotos (folhas de 6 x 6 fotos de 340 x 230).
 export const MOD = ['CLASSIC 650', 'BEAR 650', 'SHOTGUN 650', 'SUPER METEOR 650', 'INTERCEPTOR 650', 'CONTINENTAL GT 650', 'GUERRILLA 450', 'HIMALAYAN 450', 'GOAN CLASSIC 350', 'BULLET 350', 'HNTR 350', 'CLASSIC 350', 'METEOR 350'];
-export const CATS = ['Proteção', 'Pedaleiras e comandos', 'Guidão e retrovisores', 'Assentos e encostos', 'Para-brisas e defletores', 'Bagagem', 'Iluminação', 'Acabamento e outros'];
+export const CATS = ['Proteção', 'Pedaleiras e comandos', 'Guidão e retrovisores', 'Assentos e encostos', 'Para-brisas e defletores', 'Bagagem', 'Iluminação', 'Acabamento e outros', 'Capacetes'];
 const FN = ['fotos/f-eeb5c1699b52.jpg', 'fotos/f-642123ffa560.jpg', 'fotos/f-f33608e4947b.jpg', 'fotos/f-39131853f56d.jpg', 'fotos/f-7550b6b930b3.jpg', 'fotos/f-acbc1b1dc1e7.jpg', 'fotos/f-2f24801b724e.jpg'];
 
 export const MOTOS = MOD.map(m => m.toLowerCase().replace(/(^| )\w/g, x => x.toUpperCase()).replace('Hntr', 'HNTR').replace('Gt', 'GT'));
