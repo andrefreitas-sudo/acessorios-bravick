@@ -148,16 +148,18 @@ ${o.obs ? `<p class="det-obs"><b>Observação:</b> ${esc(o.obs)}</p>` : ''}
   j.el.addEventListener('click', async e => {
     const b = e.target.closest('button'), t = b?.dataset; if (!b) return;
     if ('enviar' in t) ocupar(b, async () => {
-      let podeArquivo = false; try { podeArquivo = !!navigator.canShare?.({ files: [arquivo] }) } catch { /* sem suporte a arquivo */ }
-      if (podeArquivo) {
-        try { await navigator.share({ files: [arquivo], text: mensagem(o), title: `Orçamento nº ${num4(o.id)}` }); estado('Escolha o WhatsApp e o contato do cliente — o PDF já vai anexado.') }
-        catch (x) { if (x?.name != 'AbortError') estado('Não deu para compartilhar aqui. Use Baixar PDF e anexe no WhatsApp.') }
-      } else {
+      // Celular: compartilha o PDF como arquivo (escolhe WhatsApp + contato). PC: baixa e abre a conversa para anexar.
+      const baixarEAbrir = () => {
         baixarArquivo(arquivo.name, blob);
         const zap = `https://wa.me/${o.telefone ? '55' + o.telefone : ''}?text=${encodeURIComponent(mensagem(o))}`;
         const w = window.open(zap, '_blank'); if (w) { try { w.opener = null } catch { /* outra origem */ } }
         estado('PDF baixado e conversa aberta. Anexe no WhatsApp o PDF que acabou de baixar.');
-      }
+      };
+      let podeArquivo = false; try { podeArquivo = !!navigator.canShare?.({ files: [arquivo] }) } catch { /* sem suporte a arquivo */ }
+      if (podeArquivo) {
+        try { await navigator.share({ files: [arquivo], text: mensagem(o), title: `Orçamento nº ${num4(o.id)}` }); estado('Escolha o WhatsApp e o contato do cliente — o PDF já vai anexado.') }
+        catch (x) { if (x?.name != 'AbortError') baixarEAbrir() }
+      } else baixarEAbrir();
     });
     else if ('entendi' in t) { j.q('[data-mudou]').remove(); j.q('h2').focus(); preparar() }
     else if ('baixar' in t) { baixarArquivo(arquivo.name, blob); aviso('PDF baixado.') }
