@@ -48,7 +48,7 @@ begin
   if v_moto is not null and v_moto <> all (array['CLASSIC 650','BEAR 650','SHOTGUN 650','SUPER METEOR 650','INTERCEPTOR 650','CONTINENTAL GT 650',
       'GUERRILLA 450','HIMALAYAN 450','GOAN CLASSIC 350','BULLET 350','HNTR 350','CLASSIC 350','METEOR 350']) then
     raise exception 'Moto não reconhecida. Escolha uma da lista.'; end if;
-  if v_desc < 0 or v_desc > 5 then raise exception 'O desconto pode ser de 0 a 5%.'; end if;
+  if v_desc < 0 or v_desc > 5 then raise exception 'O desconto pode ser de 0 a 5%%.'; end if;
   v_val := coalesce(p_validade, v_hoje + 7);
   if v_val < v_hoje then raise exception 'A validade precisa ser de hoje em diante.'; end if;
   if v_val > v_hoje + 90 then raise exception 'A validade pode ser de até 90 dias.'; end if;
