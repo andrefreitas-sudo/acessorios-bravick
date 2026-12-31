@@ -103,11 +103,15 @@ export const pdfOrcamento = async o => {
   d.setFont(d.letra, 'normal').setFontSize(9.5);
   const obs = o.obs ? d.splitTextToSize(lat(o.obs), 95) : [], precisa = Math.max(20, 12 + obs.length * 4.6);
   if (y + precisa > 277) { d.addPage(); y = 16 }
+  const desc = +o.desconto || 0, bruto = +o.total || 0, liq = Math.round(bruto * (1 - desc / 100) * 100) / 100, parc = +o.parcelas || 1;
   y += 10;
-  const valor = reais(o.total || 0); d.setFont(d.letra, 'bold').setFontSize(18); const lv = d.getTextWidth(valor);
+  if (desc > 0) d.escrever(`Subtotal ${reais(bruto)}    Desconto ${desc.toLocaleString('pt-BR')}%  (-${reais(bruto - liq)})`, W - M - 2, y - 3, { t: 9, cor: APOIO, align: 'right' });
+  const valor = reais(liq); d.setFont(d.letra, 'bold').setFontSize(18); const lv = d.getTextWidth(valor);
   d.escrever(valor, W - M - 2, y + 1, { t: 18, b: true, align: 'right' });
   d.escrever('Total', W - M - 2 - lv - 5, y + 1, { t: 11, cor: APOIO, align: 'right' });
-  if (sem) d.escrever(`${plural(sem, 'peça', 'peças')} com valor a consultar, fora do total.`, W - M - 2, y + 7, { t: 8.5, cor: APOIO, align: 'right' });
+  let yb = y + 7;
+  if (parc > 1 && liq > 0) { d.escrever(`ou ${parc}x de ${reais(liq / parc)} sem juros`, W - M - 2, yb, { t: 9.5, b: true, align: 'right' }); yb += 5.5 }
+  if (sem) d.escrever(`${plural(sem, 'peça', 'peças')} com valor a consultar, fora do total.`, W - M - 2, yb, { t: 8.5, cor: APOIO, align: 'right' });
   if (obs.length) { d.escrever('Observação', M, y - 3, { t: 8.5, cor: APOIO }); obs.forEach((t, i) => d.escrever(t, M, y + 2 + i * 4.6, { t: 9.5 })) }
   rodape(d, `Valores válidos até ${dataSimples(o.validade)}. Sujeito à disponibilidade de estoque.`);
   return d.output('blob');

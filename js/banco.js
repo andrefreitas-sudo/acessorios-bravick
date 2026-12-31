@@ -121,7 +121,7 @@ export const db = {
   cancelarSolicitacao: i => grava(() => rpc('cancelar_solicitacao', { p_id: i })),
   analisar: (i, a, r) => grava(() => rpc('analisar', { p_id: i, p_acao: a, p_resposta: r || null })),
 
-  salvarOrcamento: o => rpc('salvar_orcamento', { p_id: o.id ?? null, p_cliente: o.cliente, p_telefone: o.telefone || null, p_itens: o.itens.map(i => ({ c: i.c, q: i.q })), p_validade: o.validade || null, p_obs: o.obs || null, p_moto: o.moto || null }).then(r => Array.isArray(r) ? r[0] : r),
+  salvarOrcamento: o => rpc('salvar_orcamento', { p_id: o.id ?? null, p_cliente: o.cliente, p_telefone: o.telefone || null, p_itens: o.itens.map(i => ({ c: i.c, q: i.q })), p_validade: o.validade || null, p_obs: o.obs || null, p_moto: o.moto || null, p_desconto: o.desconto || 0, p_parcelas: o.parcelas || 1 }).then(r => Array.isArray(r) ? r[0] : r),
   situacaoOrcamento: (id, st) => rpc('orcamento_situacao', { p_id: id, p_st: st }),
   // Guarda o PDF na pasta da pessoa e devolve um endereço que vale 15 dias.
   linkOrcamento: async (id, blob) => {

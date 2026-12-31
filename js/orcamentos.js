@@ -59,7 +59,11 @@ export const telaOrcamentos = {
 
 /* ---------- detalhe e envio ---------- */
 const primeiroNome = n => nomePessoa(String(n || '').trim().split(/\s+/)[0]);
-const mensagem = (o, link) => `Olá${o.cliente ? ', ' + primeiroNome(o.cliente) : ''}! Aqui é ${nomePessoa(o.vendedor_nome).split(' ')[0]}, da Royal Enfield Bravick. Segue o seu orçamento nº ${num4(o.id)}${o.total > 0 ? `, no total de ${reais(o.total)}` : ''}, com valores válidos até ${dataSimples(o.validade)}:\n${link}`;
+const mensagem = o => {
+  const desc = +o.desconto || 0, liq = Math.round((o.total || 0) * (1 - desc / 100) * 100) / 100, parc = +o.parcelas || 1;
+  const v = liq > 0 ? `, no total de ${reais(liq)}${parc > 1 ? ` (ou ${parc}x de ${reais(liq / parc)} sem juros)` : ''}` : '';
+  return `Olá${o.cliente ? ', ' + primeiroNome(o.cliente) : ''}! Aqui é ${nomePessoa(o.vendedor_nome).split(' ')[0]}, da Royal Enfield Bravick. Segue em anexo o seu orçamento nº ${num4(o.id)}${v}, com valores válidos até ${dataSimples(o.validade)}.`;
+};
 
 // Fechar venda: exige cliente, modelo (lista do Vendas Royal), chassi e previsão de entrega.
 // Ao confirmar, o banco cria a solicitação da peça em falta e avisa ADM, supervisor e vendedor.
@@ -111,11 +115,11 @@ export const abrirOrcamento = (o, recem, mudancas = []) => {
   const podeEditar = meu(o) && o.st == 'aberto';
   const j = janela({
     titulo: `Orçamento nº ${num4(o.id)}`, tipo: 'painel',
-    corpo: `${E.como ? nota('info', SO_CONSULTA) : ''}${mudancas.length ? `<div class="mudou" data-mudou>${nota('alerta', `<b>Confira antes de enviar.</b><ul>${mudancas.map(m => `<li>${esc(textoMudanca(m))}</li>`).join('')}</ul>O total agora é ${reais(o.total || 0)}.<br><button type="button" class="rb-bt" data-entendi>Entendi, usar estes valores</button>`)}</div>` : ''}${recem ? nota('ok', '<b>Orçamento salvo.</b> Agora é só enviar ao cliente.') : ''}
+    corpo: `${E.como ? nota('info', SO_CONSULTA) : ''}${mudancas.length ? `<div class="mudou" data-mudou>${nota('alerta', `<b>Confira antes de enviar.</b><ul>${mudancas.map(m => `<li>${esc(textoMudanca(m))}</li>`).join('')}</ul>O total agora é ${reais(Math.round((o.total || 0) * (1 - (+o.desconto || 0) / 100) * 100) / 100)}.<br><button type="button" class="rb-bt" data-entendi>Entendi, usar estes valores</button>`)}</div>` : ''}${recem ? nota('ok', '<b>Orçamento salvo.</b> Agora é só enviar ao cliente.') : ''}
 <div class="det-orc"><p><b class="rb-t-secao">${esc(o.cliente || 'Sem nome')}</b> ${selo(o)}</p><p class="rb-apoio">${o.telefone ? telefone(o.telefone) + '. ' : ''}Feito em ${dataCurta(o.criado_em)} por ${esc(nomePessoa(o.vendedor_nome))}, ${LOJAS_LONGO[IDX_LOJA[o.loja]] || ''}. ${venc ? 'Venceu' : 'Vale até'} ${venc ? 'em ' : ''}${dataSimples(o.validade)}.${o.moto ? ` Moto: ${esc(MOTOS[MOD.indexOf(o.moto)] || o.moto)}.` : ''}</p></div>
 ${venc ? nota('alerta', 'A validade passou. Use Duplicar para refazer com os valores de hoje.') : ''}
 <ul class="itens">${o.itens.map(i => `<li>${foto(E.por[i.c], 'mini')}<div><b>${esc(nomeBonito(i.n))}</b><small class="rb-cod">${esc(i.c)}, ${plural(i.q, 'unidade', 'unidades')}${i.v != null && i.q > 1 ? ` a ${reais(i.v)}` : ''}</small>${inst(i) ? `<small class="inst">${inst(i)}</small>` : ''}</div><span class="rb-num">${i.v == null ? 'A consultar' : reais(i.v * i.q)}</span></li>`).join('')}</ul>
-<p class="orc-total"><span>Total</span><b>${reais(o.total || 0)}</b></p>${sem ? `<p class="rb-apoio">${plural(sem, 'peça com valor a consultar ficou', 'peças com valor a consultar ficaram')} fora do total.</p>` : ''}
+${(() => { const desc = +o.desconto || 0, liq = Math.round((o.total || 0) * (1 - desc / 100) * 100) / 100, parc = +o.parcelas || 1; return `${desc > 0 ? `<p class="rb-apoio">Subtotal ${reais(o.total || 0)} · desconto ${desc.toLocaleString('pt-BR')}% (−${reais((o.total || 0) - liq)})</p>` : ''}<p class="orc-total"><span>Total</span><b>${reais(liq)}</b></p>${parc > 1 && liq > 0 ? `<p class="rb-apoio">ou ${parc}x de ${reais(liq / parc)} sem juros</p>` : ''}`; })()}${sem ? `<p class="rb-apoio">${plural(sem, 'peça com valor a consultar ficou', 'peças com valor a consultar ficaram')} fora do total.</p>` : ''}
 ${o.obs ? `<p class="det-obs"><b>Observação:</b> ${esc(o.obs)}</p>` : ''}
 <div class="det-gestao"><h3 class="rb-t-secao">Como ficou a venda?</h3><div class="rb-acoes">${o.st == 'aberto' ? `<button type="button" class="rb-bt peq" data-st="fechado" ${trava()}>${icone('certo')}Cliente fechou</button><button type="button" class="rb-bt peq" data-st="perdido" ${trava()}>${icone('fechar')}Venda perdida</button>` : `<button type="button" class="rb-bt peq" data-st="aberto" ${trava()}>Reabrir</button>`}</div>
 <div class="rb-acoes">${podeEditar ? `<button type="button" class="rb-bt leve peq" data-editar>${icone('editar')}Editar</button>` : ''}<button type="button" class="rb-bt leve peq" data-duplicar>${icone('duplicar')}Duplicar</button></div></div>`,
@@ -134,30 +138,28 @@ ${o.obs ? `<p class="det-obs"><b>Observação:</b> ${esc(o.obs)}</p>` : ''}
     } catch (x) {
       j.pe.innerHTML = `<p class="rb-erro-campo cheia" role="alert">${esc(x?.message || 'Não foi possível montar o PDF.')}</p><button type="button" class="rb-bt" data-refazer>Tentar de novo</button>`; return;
     }
-    let partilha = false; try { partilha = !!navigator.canShare?.({ files: [arquivo] }) } catch { /* navegador sem suporte */ }
-    // Direto ao WhatsApp do cliente (PC ou celular): abre a conversa do número com o link do PDF.
+    // Envia o PDF como arquivo: no celular abre o compartilhar (escolhe WhatsApp + contato, PDF anexado).
     j.pe.innerHTML = `<p class="rb-apoio cheia" role="status" data-estado hidden></p>
-<button type="button" class="rb-bt pri" data-link ${trava()}>${icone('conversa')}Enviar pelo WhatsApp</button>
-${partilha ? `<button type="button" class="rb-bt" data-partilhar ${trava()}>Enviar como arquivo</button>` : ''}
+<button type="button" class="rb-bt pri" data-enviar ${trava()}>${icone('conversa')}Enviar pelo WhatsApp</button>
 <button type="button" class="rb-bt" data-baixar>${icone('baixar')}Baixar PDF</button>`;
   };
   if (mudancas.length) j.pe.innerHTML = '<p class="rb-apoio cheia">Confira os valores que mudaram para liberar o envio.</p>'; else preparar();
 
-  const enviarLink = b => ocupar(b, async () => {
-    estado('Gerando o link…');
-    let url;
-    try { url = await db.linkOrcamento(o.id, blob) } catch (x) { estado(x?.message || 'Não foi possível gerar o link. Tente de novo.'); return }
-    const zap = `https://wa.me/${o.telefone ? '55' + o.telefone : ''}?text=${encodeURIComponent(mensagem(o, url))}`;
-    const w = window.open(zap, '_blank');
-    if (w) { try { w.opener = null } catch { /* outra origem */ } estado('Conversa aberta com o link do PDF. O link vale por 15 dias.') }
-    else { estado('O link está pronto e vale por 15 dias. Toque para abrir a conversa.'); const a = document.createElement('a'); a.className = 'rb-bt pri'; a.href = zap; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir o WhatsApp'; b.replaceWith(a); a.focus() }
-  });
-
   j.el.addEventListener('click', async e => {
     const b = e.target.closest('button'), t = b?.dataset; if (!b) return;
-    if ('partilhar' in t) { try { await navigator.share({ files: [arquivo], title: `Orçamento nº ${num4(o.id)}` }); estado('PDF enviado.') } catch (x) { if (x?.name != 'AbortError') estado('Este aparelho não compartilhou o arquivo. Use Enviar link ou Baixar PDF.') } }
+    if ('enviar' in t) ocupar(b, async () => {
+      let podeArquivo = false; try { podeArquivo = !!navigator.canShare?.({ files: [arquivo] }) } catch { /* sem suporte a arquivo */ }
+      if (podeArquivo) {
+        try { await navigator.share({ files: [arquivo], text: mensagem(o), title: `Orçamento nº ${num4(o.id)}` }); estado('Escolha o WhatsApp e o contato do cliente — o PDF já vai anexado.') }
+        catch (x) { if (x?.name != 'AbortError') estado('Não deu para compartilhar aqui. Use Baixar PDF e anexe no WhatsApp.') }
+      } else {
+        baixarArquivo(arquivo.name, blob);
+        const zap = `https://wa.me/${o.telefone ? '55' + o.telefone : ''}?text=${encodeURIComponent(mensagem(o))}`;
+        const w = window.open(zap, '_blank'); if (w) { try { w.opener = null } catch { /* outra origem */ } }
+        estado('PDF baixado e conversa aberta. Anexe no WhatsApp o PDF que acabou de baixar.');
+      }
+    });
     else if ('entendi' in t) { j.q('[data-mudou]').remove(); j.q('h2').focus(); preparar() }
-    else if ('link' in t) enviarLink(b);
     else if ('baixar' in t) { baixarArquivo(arquivo.name, blob); aviso('PDF baixado.') }
     else if ('refazer' in t) preparar();
     else if ('editar' in t || 'duplicar' in t) { if (await editar(o, 'duplicar' in t)) j.fechar() }

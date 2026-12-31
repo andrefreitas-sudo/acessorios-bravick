@@ -8,7 +8,7 @@ import { LOJAS, SIGLA_LOJA, MOD, MOTOS, foto } from './dados.js';
 import { aviso, confirmar, escolher, quantidade, vazio, nota, ocupar } from './ui.js';
 import { db, lerOrcamentos, lerPrecos, SO_CONSULTA } from './banco.js';
 
-const novo = () => ({ id: null, cliente: '', telefone: '', validade: '', obs: '', moto: '', itens: [] });
+const novo = () => ({ id: null, cliente: '', telefone: '', validade: '', obs: '', moto: '', itens: [], desconto: 0, parcelas: 1 });
 let O = novo();
 // No "ver como", o rascunho é só um ensaio: fica na aba e não encosta no rascunho do ADM.
 const gaveta = () => E.como ? sessionStorage : localStorage;
@@ -31,6 +31,9 @@ export const carregarRascunho = () => {
 export const quantas = c => O.itens.find(i => i.c == c)?.q || 0;
 export const total = itens => itens.reduce((s, i) => s + (precoDe(i.c) || 0) * i.q, 0);
 const pecas = () => O.itens.reduce((s, i) => s + i.q, 0);
+// total com desconto (líquido) e maior parcelamento possível com parcela mínima de R$ 100
+const comDesconto = (bruto, desc) => Math.round(bruto * (1 - (+desc || 0) / 100) * 100) / 100;
+const maxParcelas = liq => liq >= 100 ? Math.min(24, Math.floor(liq / 100)) : 1;
 
 export const por = (c, q) => definir(c, quantas(c) + q);
 export const definir = (c, q) => {
@@ -78,7 +81,7 @@ export const conferirMoto = async i => {
 export const editar = async (o, copia) => {
   if (O.itens.length && O.id !== (copia ? null : o.id) && !await confirmar({ titulo: 'Trocar o orçamento em andamento?', texto: `Há ${plural(pecas(), 'peça', 'peças')} em um orçamento que ainda não foi salvo. Ele será descartado.`, acao: 'Descartar e continuar' })) return false;
   const some = o.itens.filter(i => !E.por[i.c]).length;
-  O = { id: copia ? null : o.id, cliente: o.cliente || '', telefone: o.telefone || '', validade: copia ? '' : o.validade || '', obs: o.obs || '', moto: o.moto || '', itens: o.itens.filter(i => E.por[i.c]).map(i => ({ c: i.c, q: i.q })), antes: Object.fromEntries(o.itens.map(i => [i.c, i.v ?? null])) };
+  O = { id: copia ? null : o.id, cliente: o.cliente || '', telefone: o.telefone || '', validade: copia ? '' : o.validade || '', obs: o.obs || '', moto: o.moto || '', desconto: +o.desconto || 0, parcelas: +o.parcelas || 1, itens: o.itens.filter(i => E.por[i.c]).map(i => ({ c: i.c, q: i.q })), antes: Object.fromEntries(o.itens.map(i => [i.c, i.v ?? null])) };
   guardar(); pintarBarra(); avisar('orc');
   if (some) aviso(`${plural(some, 'peça saiu', 'peças saíram')} do catálogo e não ${some == 1 ? 'entrou' : 'entraram'}.`);
   location.hash = '#orcamento';
@@ -104,7 +107,16 @@ const pintarItens = () => {
   const sem = O.itens.filter(i => !precoDe(i.c)), fora = O.itens.filter(i => !serve(i.c)).length, al = O.itens.some(alertaEstoque);
   const mud = O.antes ? mudancas(O.antes, Object.fromEntries(O.itens.map(i => [i.c, precoDe(i.c) || null]))) : [];
   pintarEm($('orc-itens'), O.itens.map(linha).join(''));
-  $('orc-total').textContent = reais(total(O.itens));
+  const bruto = total(O.itens), desc = +O.desconto || 0, liq = comDesconto(bruto, desc), maxN = maxParcelas(liq);
+  if (O.parcelas > maxN) O.parcelas = maxN;
+  if (O.parcelas < 1) O.parcelas = 1;
+  if ($('orc-total')) $('orc-total').textContent = reais(liq);
+  const selP = $('orc-parc');
+  if (selP) {
+    selP.innerHTML = Array.from({ length: maxN }, (_, k) => k + 1).map(n => `<option value="${n}">${n === 1 ? 'À vista (sem parcelar)' : `${n}x de ${reais(liq / n)} sem juros`}</option>`).join('');
+    selP.value = O.parcelas; selP.disabled = maxN <= 1;
+  }
+  if ($('orc-resumo')) $('orc-resumo').textContent = desc > 0 ? `Subtotal ${reais(bruto)} · desconto ${desc.toLocaleString('pt-BR')}% (−${reais(bruto - liq)})` : '';
   pintarEm($('orc-obs-t'), (mud.length ? nota('alerta', `<b>Valores mudaram desde o orçamento salvo.</b> ${mud.map(m => esc(textoMudanca(m))).join(' ')}`) : '') + (fora ? nota('alerta', `${plural(fora, 'peça não serve', 'peças não servem')} na ${esc(nomeMoto(O.moto))}. Confira antes de enviar.`) : '') + (sem.length ? nota('alerta', `${plural(sem.length, 'peça está', 'peças estão')} com valor a consultar e fora do total.`) : '') + (al ? '<p class="rb-apoio">Os avisos de estoque são só para você. Eles não saem no PDF.</p>' : ''));
 };
 const campo = (id, rotulo, attrs, dica = '') => `<label class="rb-campo">${rotulo}${dica ? `<small>${dica}</small>` : ''}<input class="rb-entrada" id="${id}" autocomplete="off" aria-describedby="${id}-e" ${attrs}><span class="rb-erro-campo" id="${id}-e" role="alert"></span></label>`;
@@ -122,6 +134,8 @@ export const telaOrcamento = {
       const id = e.target.id;
       if (id == 'orc-fone') { e.target.value = telefone(e.target.value); O.telefone = soDigitos(e.target.value) }
       else if (id == 'orc-moto') { O.moto = e.target.value; pintarItens() }
+      else if (id == 'orc-desc') { let v = parseFloat(String(e.target.value).replace(',', '.')); if (!isFinite(v) || v < 0) v = 0; if (v > 5) { v = 5; e.target.value = 5 } O.desconto = v; pintarItens() }
+      else if (id == 'orc-parc') { O.parcelas = Math.max(1, parseInt(e.target.value) || 1); pintarItens() }
       else if (id == 'orc-cli') O.cliente = e.target.value; else if (id == 'orc-val') O.validade = e.target.value; else if (id == 'orc-obs') O.obs = e.target.value; else return;
       e.target.removeAttribute('aria-invalid'); if ($(id + '-e')) $(id + '-e').textContent = ''; $('orc-erro').hidden = true; guardar();
     });
@@ -142,11 +156,13 @@ ${campo('orc-cli', 'Cliente', 'maxlength="80" required autocapitalize="words"')}
 ${campo('orc-fone', 'WhatsApp do cliente', 'type="tel" inputmode="tel" placeholder="(17) 99999-9999"', 'Opcional. Com ele, a conversa já abre pronta.')}
 <label class="rb-campo">Moto do cliente<select class="rb-entrada" id="orc-moto"><option value="">Não informada</option>${MOTOS.map((m, i) => [m, MOD[i]]).sort((a, b) => a[0].localeCompare(b[0])).map(([m, v]) => `<option value="${v}">${m}</option>`).join('')}</select></label>
 ${campo('orc-val', 'Valores válidos até', `type="date" min="${isoLocal()}" max="${isoLocal(90)}"`)}
+${campo('orc-desc', 'Desconto (%)', 'type="number" min="0" max="5" step="0.5" inputmode="decimal" placeholder="0"', 'Opcional. Máximo 5%.')}
+<label class="rb-campo">Parcelamento<small>Parcela mínima de R$ 100, sem juros.</small><select class="rb-entrada" id="orc-parc"><option value="1">À vista (sem parcelar)</option></select></label>
 <label class="rb-campo">Observação para o cliente<small>Opcional. Sai no PDF.</small><textarea class="rb-entrada" id="orc-obs" rows="2" maxlength="500"></textarea></label>
-<div class="orc-fim"><p class="orc-total"><span>Total</span><b id="orc-total"></b></p><div id="orc-obs-t"></div><p class="rb-erro-campo" id="orc-erro" role="alert" hidden></p>
+<div class="orc-fim"><p class="orc-total"><span>Total</span><b id="orc-total"></b></p><p id="orc-resumo" class="rb-apoio"></p><div id="orc-obs-t"></div><p class="rb-erro-campo" id="orc-erro" role="alert" hidden></p>
 ${E.como ? nota('info', SO_CONSULTA) + '<button type="button" class="rb-bt cheio" data-previa>Ver prévia do PDF</button>' : ''}<button class="rb-bt pri cheio" id="orc-salvar" ${E.como ? 'disabled' : ''}>Salvar orçamento</button></div></form></div>`;
       if (!O.validade || O.validade < isoLocal()) O.validade = isoLocal(7);
-      $('orc-cli').value = O.cliente; $('orc-fone').value = telefone(O.telefone); $('orc-val').value = O.validade; $('orc-obs').value = O.obs;
+      $('orc-cli').value = O.cliente; $('orc-fone').value = telefone(O.telefone); $('orc-val').value = O.validade; $('orc-obs').value = O.obs; $('orc-desc').value = O.desconto ? O.desconto : '';
     }
     import('./catalogo.js').then(m => $('orc-mais') && ($('orc-mais').href = m.linkCatalogo()));
     $('orc-moto').value = O.moto;
